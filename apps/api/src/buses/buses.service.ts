@@ -1,5 +1,9 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { AuditService } from '../common/audit.service';
+import { LOCKS, withLocks, type Tx } from '../common/locks';
+import { upcomingShifts } from '../common/upcoming';
+import type { Env } from '../config/env';
 import type { Paginated } from '../common/pagination';
 import type { Bus, BusStatus, Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -32,7 +36,12 @@ export class BusesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly config: ConfigService<Env, true>,
   ) {}
+
+  private upcoming() {
+    return upcomingShifts(this.config.get('APP_TIMEZONE', { infer: true }));
+  }
 
   async list(query: ListBusesQuery): Promise<Paginated<BusDto>> {
     const where: Prisma.BusWhereInput = {
@@ -64,7 +73,7 @@ export class BusesService {
   }
 
   async create(dto: CreateBusDto, actorId: string): Promise<BusDto> {
-    await this.assertPlateFree(dto.plate);
+    await this.assertPlateFree(this.prisma, dto.plate);
 
     const bus = await this.prisma.bus.create({
       data: {
@@ -87,10 +96,6 @@ export class BusesService {
   }
 
   async update(id: string, dto: UpdateBusDto, actorId: string): Promise<BusDto> {
-    const current = await this.findOrFail(id);
-    if (dto.plate !== undefined) await this.assertPlateFree(dto.plate, id);
-    await this.assertShiftsAllow(id, current, dto);
-
     const data: Prisma.BusUpdateInput = {
       ...(dto.plate !== undefined && { plate: dto.plate }),
       ...(dto.brand !== undefined && { brand: dto.brand }),
@@ -99,7 +104,14 @@ export class BusesService {
       ...(dto.status !== undefined && { status: dto.status }),
     };
 
-    const bus = await this.prisma.bus.update({ where: { id }, data });
+    // Bajo el candado de turnos: nadie puede asignar pasajeros entre la comprobación y el cambio.
+    const { current, bus } = await withLocks(this.prisma, [LOCKS.SHIFTS], async (tx) => {
+      const current = await tx.bus.findUnique({ where: { id } });
+      if (!current) throw new NotFoundException('Bus no encontrado');
+      if (dto.plate !== undefined) await this.assertPlateFree(tx, dto.plate, id);
+      await this.assertShiftsAllow(tx, current, dto);
+      return { current, bus: await tx.bus.update({ where: { id }, data }) };
+    });
 
     await this.audit.record({
       userId: actorId,
@@ -115,20 +127,20 @@ export class BusesService {
     return toBusDto(bus);
   }
 
-  /** Un bus con turnos activos no puede salir de servicio ni quedarse con menos asientos que pasajeros. */
-  private async assertShiftsAllow(id: string, current: Bus, dto: UpdateBusDto) {
+  /** Con turnos próximos, un bus no sale de servicio ni queda con menos asientos que pasajeros. */
+  private async assertShiftsAllow(tx: Tx, current: Bus, dto: UpdateBusDto) {
     const leavingService =
       dto.status !== undefined && dto.status !== 'ACTIVE' && current.status === 'ACTIVE';
     const fewerSeats = dto.seats !== undefined && dto.seats < current.seats;
     if (!leavingService && !fewerSeats) return;
 
-    const shifts = await this.prisma.shift.findMany({
-      where: { busId: id, active: true },
+    const shifts = await tx.shift.findMany({
+      where: { busId: current.id, ...this.upcoming() },
       select: { _count: { select: { passengers: true } } },
     });
     if (leavingService && shifts.length > 0) {
       throw new ConflictException(
-        `El bus tiene ${shifts.length} ${shifts.length === 1 ? 'turno activo' : 'turnos activos'}: desactívalos o reasígnalos primero`,
+        `El bus tiene ${shifts.length} ${shifts.length === 1 ? 'turno activo' : 'turnos activos'} desde hoy: desactívalos o reasígnalos primero`,
       );
     }
     const busiest = Math.max(0, ...shifts.map((shift) => shift._count.passengers));
@@ -145,8 +157,8 @@ export class BusesService {
     return bus;
   }
 
-  private async assertPlateFree(plate: string, excludeId?: string) {
-    const clash = await this.prisma.bus.findFirst({
+  private async assertPlateFree(db: Tx, plate: string, excludeId?: string) {
+    const clash = await db.bus.findFirst({
       where: {
         plate: { equals: plate, mode: 'insensitive' },
         ...(excludeId && { id: { not: excludeId } }),

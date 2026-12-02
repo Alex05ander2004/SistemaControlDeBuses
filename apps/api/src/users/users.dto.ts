@@ -11,6 +11,7 @@ import {
 } from 'class-validator';
 import { PaginationQuery } from '../common/pagination';
 import { Role, Sex, UserStatus } from '../generated/prisma/client';
+import { IsOmittable } from '../common/validation';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 /** Texto vacío equivale a null: permite borrar un dato opcional. */
@@ -42,8 +43,8 @@ export class CreateUserDto {
   @MaxLength(128)
   password!: string;
 
-  @Transform(trim)
-  @Matches(/^[a-zA-Z0-9]{8,12}$/, { message: 'dni debe tener entre 8 y 12 letras o números' })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toUpperCase() : value))
+  @Matches(/^[A-Z0-9]{8,12}$/, { message: 'dni debe tener entre 8 y 12 letras o números' })
   dni!: string;
 
   @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'birthDate debe tener el formato AAAA-MM-DD' })
@@ -66,13 +67,13 @@ export class CreateUserDto {
   @IsEnum(Role)
   role!: Role;
 
-  @IsOptional()
+  @IsOmittable()
   @IsEnum(UserStatus)
   status?: UserStatus;
 }
 
 /** Todos los campos son opcionales; `password` solo se envía para restablecerla. */
-export class UpdateUserDto extends PartialType(CreateUserDto) {}
+export class UpdateUserDto extends PartialType(CreateUserDto, { skipNullProperties: false }) {}
 
 export class ListUsersQuery extends PaginationQuery {
   @IsOptional()

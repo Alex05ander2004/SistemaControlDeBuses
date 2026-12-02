@@ -97,3 +97,10 @@ export const FILTER_LABEL: Record<AttendanceFilter, string> = {
   PRESENT: 'Asistieron',
   ABSENT: 'Faltaron',
 };
+
+/** Explica por qué no se puede marcar: todavía no llega el turno o ya venció el plazo. */
+export function lockedMessage(date: string, today = todayLocal()): string {
+  return date > today
+    ? 'Podrás marcar la asistencia el día del turno.'
+    : 'El plazo para marcar terminó. Pide la corrección a un administrador.';
+}

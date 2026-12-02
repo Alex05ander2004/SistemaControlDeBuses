@@ -5,19 +5,12 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { AuditService } from '../common/audit.service';
+import { LOCKS, withLocks, type Tx } from '../common/locks';
 import type { Paginated } from '../common/pagination';
 import type { Attendance, Bus, Prisma, Route, Schedule, User } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { formatTime } from '../schedules/schedules.service';
 import type { CreateShiftDto, ListShiftsQuery, UpdateShiftDto } from './shifts.dto';
-
-type Tx = Prisma.TransactionClient;
-
-/**
- * Todas las escrituras de turnos y pasajeros pasan por este candado de la base de datos, de modo
- * que dos peticiones simultáneas no puedan sobrevender un bus ni crear choques de horario.
- */
-const SHIFT_LOCK_KEY = 424242;
 
 export const shiftInclude = {
   route: true,
@@ -225,6 +218,13 @@ export class ShiftsService {
       const refs = await this.loadRefs(tx, next);
       this.assertUsable(refs, toCheck);
 
+      if (reactivating) {
+        await this.assertPassengersEligible(
+          tx,
+          current.passengers.map((passenger) => passenger.workerId),
+        );
+      }
+
       if ((busChanged || reactivating) && current.passengers.length > refs.bus.seats) {
         throw new ConflictException(
           `El bus ${refs.bus.plate} tiene ${refs.bus.seats} asientos y el turno ya tiene ${current.passengers.length} pasajeros`,
@@ -340,11 +340,12 @@ export class ShiftsService {
     });
   }
 
+  /**
+   * Todas las escrituras de turnos y pasajeros pasan por este candado (compartido con bus, ruta,
+   * horario, usuario y asistencia): dos peticiones no pueden sobrevender un bus ni crear un choque.
+   */
   private locked<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
-    return this.prisma.$transaction(async (tx) => {
-      await tx.$executeRawUnsafe(`SELECT pg_advisory_xact_lock(${SHIFT_LOCK_KEY})`);
-      return fn(tx);
-    });
+    return withLocks(this.prisma, [LOCKS.SHIFTS], fn);
   }
 
   private async loadRefs(
@@ -403,6 +404,31 @@ export class ShiftsService {
     if (driverClash) {
       throw new ConflictException(
         `El conductor ${refs.driver.fullName} ya tiene un turno ese día ${slot(driverClash)}`,
+      );
+    }
+    // Tampoco puede estar viajando como pasajero en otro turno a esa hora.
+    const rideClash = await this.findOverlap(
+      tx,
+      { workerId: refs.driver.id },
+      refs.schedule,
+      excludeShiftId,
+    );
+    if (rideClash) {
+      throw new ConflictException(
+        `${refs.driver.fullName} ya viaja como pasajero ese día ${slot(rideClash)}`,
+      );
+    }
+  }
+
+  /** Al reactivar un turno, sus pasajeros deben seguir siendo colaboradores activos. */
+  private async assertPassengersEligible(tx: Tx, workerIds: string[]) {
+    const invalid = await tx.user.findMany({
+      where: { id: { in: workerIds }, OR: [{ role: { not: 'WORKER' } }, { status: 'INACTIVE' }] },
+      select: { fullName: true },
+    });
+    if (invalid.length > 0) {
+      throw new ConflictException(
+        `Quita antes a quienes ya no son colaboradores activos: ${invalid.map((u) => u.fullName).join(', ')}`,
       );
     }
   }

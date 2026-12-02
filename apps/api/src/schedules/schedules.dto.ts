@@ -22,7 +22,9 @@ export class CreateScheduleDto {
 }
 
 /** Todos los campos son opcionales; la regla salida < llegada se valida contra el valor actual. */
-export class UpdateScheduleDto extends PartialType(CreateScheduleDto) {}
+export class UpdateScheduleDto extends PartialType(CreateScheduleDto, {
+  skipNullProperties: false,
+}) {}
 
 export class ListSchedulesQuery extends PaginationQuery {
   @IsOptional()

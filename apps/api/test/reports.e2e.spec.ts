@@ -10,7 +10,6 @@ const TZ = 'America/Lima';
 const BOM = String.fromCharCode(0xfeff);
 const BOM_PATTERN = new RegExp(`^${BOM}`);
 const MISSING_ID = '00000000-0000-4000-8000-000000000000';
-const time = (hhmm: string) => new Date(`1970-01-01T${hhmm}:00.000Z`);
 
 describe('Reportes (e2e)', () => {
   let ctx: TestContext;
@@ -59,13 +58,11 @@ describe('Reportes (e2e)', () => {
         seats: 40,
       },
     });
-    const schedule = await ctx.prisma.schedule.create({
-      data: {
-        date: new Date(`${options.date ?? today}T00:00:00.000Z`),
-        departureTime: time(options.departure ?? '06:00'),
-        arrivalTime: time(options.arrival ?? '07:00'),
-      },
-    });
+    const schedule = await ctx.scheduleFor(
+      options.date ?? today,
+      options.departure ?? '06:00',
+      options.arrival ?? '07:00',
+    );
     const shift = await ctx.prisma.shift.create({
       data: {
         routeId: route.id,

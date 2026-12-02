@@ -4,7 +4,6 @@ import { createTestContext, TestContext } from './helpers/test-app';
 
 jest.setTimeout(90_000);
 
-const time = (hhmm: string) => new Date(`1970-01-01T${hhmm}:00.000Z`);
 const MISSING_ID = '00000000-0000-4000-8000-000000000000';
 
 describe('Turnos (e2e)', () => {
@@ -38,13 +37,7 @@ describe('Turnos (e2e)', () => {
     });
   };
   const makeSchedule = (date: string, departure: string, arrival: string) =>
-    ctx.prisma.schedule.create({
-      data: {
-        date: new Date(`${date}T00:00:00.000Z`),
-        departureTime: time(departure),
-        arrivalTime: time(arrival),
-      },
-    });
+    ctx.scheduleFor(date, departure, arrival);
 
   /** Crea el conjunto completo de recursos para un turno nuevo (cada uno libre de choques). */
   async function resources(

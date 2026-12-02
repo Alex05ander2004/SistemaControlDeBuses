@@ -174,7 +174,9 @@ describe('conductor: mis turnos', () => {
 
 describe('conductor: marcar asistencia', () => {
   /** Servidor simulado con estado: aplica los PATCH y responde el detalle actualizado. */
-  function statefulServer(options: { canMark?: boolean; failPatch?: Response } = {}) {
+  function statefulServer(
+    options: { canMark?: boolean; date?: string; failPatch?: Response } = {},
+  ) {
     const state = passengers();
     mockApi((url, init) => {
       if (init.method === 'PATCH') {
@@ -191,6 +193,14 @@ describe('conductor: marcar asistencia', () => {
           200,
           driverDetail({
             canMark: options.canMark ?? true,
+            ...(options.date && {
+              schedule: {
+                id: 'h-1',
+                date: options.date,
+                departureTime: '06:30',
+                arrivalTime: '07:30',
+              },
+            }),
             passengers: state.map((p) => ({ ...p })),
           }),
         );
@@ -313,7 +323,7 @@ describe('conductor: marcar asistencia', () => {
   });
 
   it('si todavía no es la fecha del turno deshabilita los botones y lo avisa', async () => {
-    statefulServer({ canMark: false });
+    statefulServer({ canMark: false, date: FUTURE });
     renderAt('/conductor/turnos/s-1');
 
     expect(await screen.findByRole('status')).toHaveTextContent(
@@ -322,6 +332,14 @@ describe('conductor: marcar asistencia', () => {
     expect(screen.getByRole('button', { name: 'Asistió: Ana López' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Faltó: Ana López' })).toBeDisabled();
     expect(callsTo('PATCH', '/shifts/s-1/passengers/w-1/attendance')).toHaveLength(0);
+  });
+
+  it('con el plazo vencido pide acudir a un administrador', async () => {
+    statefulServer({ canMark: false, date: '2020-01-01' });
+    renderAt('/conductor/turnos/s-1');
+
+    expect(await screen.findByRole('status')).toHaveTextContent('El plazo para marcar terminó');
+    expect(screen.getByRole('button', { name: 'Asistió: Ana López' })).toBeDisabled();
   });
 
   it('si el servidor rechaza el cambio, muestra el error y revierte el estado', async () => {

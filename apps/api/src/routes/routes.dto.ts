@@ -2,6 +2,7 @@ import { PartialType } from '@nestjs/mapped-types';
 import { Transform } from 'class-transformer';
 import { IsBoolean, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 import { PaginationQuery } from '../common/pagination';
+import { IsOmittable } from '../common/validation';
 
 /** Recorta y colapsa los espacios internos: "  Los   Olivos " → "Los Olivos". */
 const place = ({ value }: { value: unknown }) =>
@@ -29,13 +30,13 @@ export class CreateRouteDto {
   @MaxLength(120)
   destination!: string;
 
-  @IsOptional()
+  @IsOmittable()
   @IsBoolean()
   active?: boolean;
 }
 
 /** Todos los campos son opcionales. */
-export class UpdateRouteDto extends PartialType(CreateRouteDto) {}
+export class UpdateRouteDto extends PartialType(CreateRouteDto, { skipNullProperties: false }) {}
 
 export class ListRoutesQuery extends PaginationQuery {
   @IsOptional()

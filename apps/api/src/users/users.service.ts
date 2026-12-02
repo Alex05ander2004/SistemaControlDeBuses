@@ -6,14 +6,16 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import * as argon2 from 'argon2';
+import { ConfigService } from '@nestjs/config';
 import { AuditService } from '../common/audit.service';
+import { LOCKS, withLocks, type Tx } from '../common/locks';
+import { upcomingShifts } from '../common/upcoming';
+import type { Env } from '../config/env';
 import type { Paginated } from '../common/pagination';
 import type { Prisma, Role, Sex, User, UserStatus } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import type { CreateUserDto, ListUsersQuery, UpdateUserDto } from './users.dto';
 
-/** Candado para los cambios de rol o estado: protege la regla del último administrador. */
-const USERS_LOCK_KEY = 424243;
 export const AGE_MIN = 18;
 export const AGE_MAX = 60;
 
@@ -87,7 +89,12 @@ export class UsersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly config: ConfigService<Env, true>,
   ) {}
+
+  private upcoming() {
+    return upcomingShifts(this.config.get('APP_TIMEZONE', { infer: true }));
+  }
 
   findById(id: string) {
     return this.prisma.user.findUnique({ where: { id } });
@@ -114,7 +121,7 @@ export class UsersService {
           { fullName: { contains: query.search, mode: 'insensitive' } },
           { username: { contains: query.search, mode: 'insensitive' } },
           { email: { contains: query.search, mode: 'insensitive' } },
-          { dni: { contains: query.search } },
+          { dni: { contains: query.search, mode: 'insensitive' } },
         ],
       }),
     };
@@ -180,18 +187,6 @@ export class UsersService {
     // Nadie cambia su propio rol ni su propio estado, en ningún sentido.
     if (id === actorId && changesAccess) {
       throw new ForbiddenException('No puedes cambiar tu propio rol ni el estado de tu cuenta');
-    }
-
-    const stopsDriving =
-      current.role === 'DRIVER' &&
-      (nextRole !== 'DRIVER' || (nextStatus !== 'ACTIVE' && current.status === 'ACTIVE'));
-    if (stopsDriving) {
-      const shifts = await this.prisma.shift.count({ where: { driverId: id, active: true } });
-      if (shifts > 0) {
-        throw new ConflictException(
-          `El conductor tiene ${shifts} ${shifts === 1 ? 'turno activo' : 'turnos activos'}: reasígnalos primero`,
-        );
-      }
     }
 
     const username = dto.username?.toLowerCase();
@@ -267,22 +262,23 @@ export class UsersService {
   }
 
   /**
-   * Actualiza rol o estado bajo candado: la comprobación del último administrador y la escritura
-   * ocurren juntas, de modo que dos peticiones simultáneas no puedan dejar el sistema sin ninguno.
-   * Dentro de la transacción solo se usa `tx`.
+   * Actualiza rol o estado bajo candado: las comprobaciones (último administrador, turnos del
+   * conductor, viajes del colaborador) y la escritura ocurren juntas.
    */
   private updateAccess(id: string, data: Prisma.UserUpdateInput): Promise<User> {
-    return this.prisma.$transaction(async (tx) => {
-      await tx.$executeRawUnsafe(`SELECT pg_advisory_xact_lock(${USERS_LOCK_KEY})`);
-
+    return withLocks(this.prisma, [LOCKS.SHIFTS, LOCKS.USERS], async (tx) => {
       const current = await tx.user.findUnique({ where: { id } });
       if (!current) throw new NotFoundException('Usuario no encontrado');
-      const losesAdmin =
-        current.role === 'ADMIN' &&
-        current.status === 'ACTIVE' &&
-        ((data.role ?? current.role) !== 'ADMIN' || (data.status ?? current.status) !== 'ACTIVE');
 
-      if (losesAdmin) {
+      const role = data.role ?? current.role;
+      const status = data.status ?? current.status;
+      const deactivated = status !== 'ACTIVE' && current.status === 'ACTIVE';
+      const leaves = (kind: Role) => current.role === kind && (role !== kind || deactivated);
+
+      if (leaves('DRIVER')) await this.assertNoUpcomingDriving(tx, id);
+      if (leaves('WORKER')) await this.assertNoUpcomingRides(tx, id);
+
+      if (leaves('ADMIN') && current.status === 'ACTIVE') {
         const others = await tx.user.count({
           where: { role: 'ADMIN', status: 'ACTIVE', id: { not: id } },
         });
@@ -292,5 +288,26 @@ export class UsersService {
       }
       return tx.user.update({ where: { id }, data });
     });
+  }
+
+  private async assertNoUpcomingDriving(tx: Tx, driverId: string) {
+    const shifts = await tx.shift.count({ where: { driverId, ...this.upcoming() } });
+    if (shifts > 0) {
+      throw new ConflictException(
+        `El conductor tiene ${shifts} ${shifts === 1 ? 'turno activo' : 'turnos activos'} desde hoy: reasígnalos primero`,
+      );
+    }
+  }
+
+  /** Solo cuentan los viajes sin marcar: uno ya marcado no se puede quitar del turno. */
+  private async assertNoUpcomingRides(tx: Tx, workerId: string) {
+    const rides = await tx.shiftPassenger.count({
+      where: { workerId, attendance: 'PENDING', shift: this.upcoming() },
+    });
+    if (rides > 0) {
+      throw new ConflictException(
+        `El colaborador está asignado a ${rides} ${rides === 1 ? 'turno próximo' : 'turnos próximos'}: quítalo de esos turnos primero`,
+      );
+    }
   }
 }

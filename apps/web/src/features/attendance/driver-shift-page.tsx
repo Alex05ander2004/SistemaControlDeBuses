@@ -14,6 +14,7 @@ import { MarkedProgress } from './attendance-bars';
 import {
   FILTER_LABEL,
   formatMarkedAt,
+  lockedMessage,
   summarize,
   todayLocal,
   type AttendanceFilter,
@@ -138,7 +139,7 @@ export function DriverShiftPage() {
           className="flex items-start gap-2 rounded-lg bg-warning-soft px-3 py-2 text-sm text-warning-soft-foreground"
         >
           <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
-          Podrás marcar la asistencia el día del turno.
+          {lockedMessage(data.schedule.date)}
         </p>
       )}
       {error && (

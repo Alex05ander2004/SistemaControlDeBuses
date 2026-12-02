@@ -6,7 +6,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { Env } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
 import { toUserDto, UserDto, UsersService } from '../users/users.service';
-import type { User } from '../generated/prisma/client';
+import type { Prisma, User } from '../generated/prisma/client';
 
 export interface SessionResult {
   accessToken: string;
@@ -59,11 +59,13 @@ export class AuthService {
     });
     if (!record) throw new UnauthorizedException(INVALID_SESSION);
 
-    // Reutilizar un token ya revocado indica un posible robo: se cierran todas las sesiones.
     if (record.revokedAt) {
-      if (Date.now() - record.revokedAt.getTime() < REUSE_GRACE_MS) {
+      // Cerrado a propósito (logout, contraseña restablecida, cuenta desactivada): solo se rechaza.
+      if (!record.rotatedAt) throw new UnauthorizedException(INVALID_SESSION);
+      if (Date.now() - record.rotatedAt.getTime() < REUSE_GRACE_MS) {
         throw new RefreshRaceException(INVALID_SESSION);
       }
+      // Reutilizar un token ya canjeado indica un posible robo: se cierran todas las sesiones.
       await this.revokeAllForUser(record.userId);
       throw new UnauthorizedException(INVALID_SESSION);
     }
@@ -71,13 +73,17 @@ export class AuthService {
       throw new UnauthorizedException(INVALID_SESSION);
     }
 
-    const claimed = await this.prisma.refreshToken.updateMany({
-      where: { id: record.id, revokedAt: null },
-      data: { revokedAt: new Date() },
+    // Canjear y emitir van juntos: si algo falla, el token anterior sigue siendo válido.
+    return this.prisma.$transaction(async (tx) => {
+      const now = new Date();
+      const claimed = await tx.refreshToken.updateMany({
+        where: { id: record.id, revokedAt: null },
+        data: { revokedAt: now, rotatedAt: now },
+      });
+      // Otra petición rotó el mismo token en este instante: carrera benigna.
+      if (claimed.count === 0) throw new RefreshRaceException(INVALID_SESSION);
+      return this.issueSession(record.user, tx);
     });
-    // Otra petición rotó el mismo token en este instante: carrera benigna.
-    if (claimed.count === 0) throw new RefreshRaceException(INVALID_SESSION);
-    return this.issueSession(record.user);
   }
 
   async logout(rawToken: string | undefined): Promise<void> {
@@ -101,13 +107,16 @@ export class AuthService {
     });
   }
 
-  private async issueSession(user: User): Promise<SessionResult> {
+  private async issueSession(
+    user: User,
+    db: Prisma.TransactionClient = this.prisma,
+  ): Promise<SessionResult> {
     const refreshToken = randomBytes(48).toString('base64url');
     const refreshExpiresAt = new Date(
       Date.now() + this.config.get('REFRESH_TTL_DAYS', { infer: true }) * 86_400_000,
     );
 
-    await this.prisma.refreshToken.create({
+    await db.refreshToken.create({
       data: { userId: user.id, tokenHash: hashToken(refreshToken), expiresAt: refreshExpiresAt },
     });
     const accessToken = await this.jwt.signAsync({ sub: user.id, role: user.role });

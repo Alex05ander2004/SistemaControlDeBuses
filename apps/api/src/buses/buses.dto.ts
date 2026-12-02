@@ -13,6 +13,7 @@ import {
 } from 'class-validator';
 import { PaginationQuery } from '../common/pagination';
 import { BusStatus } from '../generated/prisma/client';
+import { IsOmittable } from '../common/validation';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 const trimUpper = ({ value }: { value: unknown }) =>
@@ -46,13 +47,13 @@ export class CreateBusDto {
   @Max(SEATS_MAX)
   seats!: number;
 
-  @IsOptional()
+  @IsOmittable()
   @IsEnum(BusStatus)
   status?: BusStatus;
 }
 
 /** Todos los campos son opcionales. */
-export class UpdateBusDto extends PartialType(CreateBusDto) {}
+export class UpdateBusDto extends PartialType(CreateBusDto, { skipNullProperties: false }) {}
 
 export class ListBusesQuery extends PaginationQuery {
   @IsOptional()

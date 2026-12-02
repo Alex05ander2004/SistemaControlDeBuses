@@ -6,7 +6,8 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AuditService } from '../common/audit.service';
-import { dateOnly, todayIn } from '../common/dates';
+import { addDays, dateOnly, todayIn } from '../common/dates';
+import { LOCKS, withLocks } from '../common/locks';
 import type { Paginated } from '../common/pagination';
 import type { Env } from '../config/env';
 import type { Attendance, Prisma, Role } from '../generated/prisma/client';
@@ -35,7 +36,7 @@ export interface AttendanceSummary {
 /** Turno visto por su conductor: con el avance de la asistencia. */
 export interface DriverShiftDto extends ShiftDto {
   summary: AttendanceSummary;
-  /** Falso mientras la fecha del turno no haya llegado. */
+  /** Solo dentro del plazo: el día del turno y el siguiente. */
   canMark: boolean;
   /** El turno es hoy, según la zona horaria de la app. */
   isToday: boolean;
@@ -88,6 +89,9 @@ const byDeparture = [
   { id: 'asc' },
 ] satisfies Prisma.ShiftOrderByWithRelationInput[];
 
+/** Días tras el turno en los que el conductor todavía puede marcar o corregir. */
+export const DRIVER_GRACE_DAYS = 1;
+
 @Injectable()
 export class AttendanceService {
   constructor(
@@ -100,18 +104,24 @@ export class AttendanceService {
     return todayIn(this.config.get('APP_TIMEZONE', { infer: true }));
   }
 
+  /** El conductor marca desde el día del turno hasta DRIVER_GRACE_DAYS días después. */
   private canMark(shiftDate: Date, today: string): boolean {
-    return shiftDate.toISOString().slice(0, 10) <= today;
+    const date = shiftDate.toISOString().slice(0, 10);
+    return date <= today && today <= addDays(date, DRIVER_GRACE_DAYS);
   }
 
   private isToday(shiftDate: Date, today: string): boolean {
     return shiftDate.toISOString().slice(0, 10) === today;
   }
 
-  /** Mis turnos: los que conduzco (DRIVER) o en los que viajo (WORKER), desde hoy por defecto. */
+  /**
+   * Mis turnos: los que conduzco (DRIVER) o en los que viajo (WORKER). Por defecto desde hoy; el
+   * conductor ve además los de ayer, que todavía puede marcar.
+   */
   async myShifts(actor: Actor, query: MyShiftsQuery): Promise<Paginated<MyShiftDto>> {
     const today = this.today();
-    const from = parseDate(query.from ?? today, 'from');
+    const defaultFrom = actor.role === 'DRIVER' ? addDays(today, -DRIVER_GRACE_DAYS) : today;
+    const from = parseDate(query.from ?? defaultFrom, 'from');
     const to = query.to ? parseDate(query.to, 'to') : undefined;
     if (to && from > to) throw new BadRequestException('from no puede ser posterior a to');
 
@@ -203,7 +213,8 @@ export class AttendanceService {
 
   /**
    * Marca (o deshace con PENDING) la asistencia de un pasajero. El conductor solo puede hacerlo en
-   * sus turnos y desde el día del turno; el administrador puede corregir cuando quiera.
+   * sus turnos, dentro del plazo y sin cambiar lo que corrigió un administrador; el administrador
+   * puede corregir cuando quiera.
    */
   async mark(
     actor: Actor,
@@ -211,38 +222,40 @@ export class AttendanceService {
     workerId: string,
     attendance: Attendance,
   ): Promise<MarkedPassengerDto> {
-    const shift = await this.prisma.shift.findUnique({
-      where: { id: shiftId },
-      include: { schedule: true },
-    });
-    // A un conductor ajeno no se le revela que el turno existe.
-    if (!shift || (actor.role === 'DRIVER' && shift.driverId !== actor.id)) {
-      throw new NotFoundException('Turno no encontrado');
-    }
-    if (!shift.active) {
-      throw new ConflictException('El turno está inactivo: no se puede registrar asistencia');
-    }
-    if (actor.role === 'DRIVER' && !this.canMark(shift.schedule.date, this.today())) {
-      const date = shift.schedule.date.toISOString().slice(0, 10);
-      throw new ConflictException(
-        `Todavía no se puede marcar la asistencia: el turno es el ${date}`,
-      );
-    }
+    // Bajo el candado de turnos: no puede cruzarse con quitar al pasajero o desactivar el turno.
+    const updated = await withLocks(this.prisma, [LOCKS.SHIFTS], async (tx) => {
+      const shift = await tx.shift.findUnique({
+        where: { id: shiftId },
+        include: { schedule: true },
+      });
+      // A un conductor ajeno no se le revela que el turno existe.
+      if (!shift || (actor.role === 'DRIVER' && shift.driverId !== actor.id)) {
+        throw new NotFoundException('Turno no encontrado');
+      }
+      if (!shift.active) {
+        throw new ConflictException('El turno está inactivo: no se puede registrar asistencia');
+      }
+      if (actor.role === 'DRIVER') this.assertWithinWindow(shift.schedule.date);
 
-    const passenger = await this.prisma.shiftPassenger.findUnique({
-      where: { shiftId_workerId: { shiftId, workerId } },
-    });
-    if (!passenger) throw new NotFoundException('El pasajero no está asignado a este turno');
+      const passenger = await tx.shiftPassenger.findUnique({
+        where: { shiftId_workerId: { shiftId, workerId } },
+        include: { markedBy: { select: { role: true } } },
+      });
+      if (!passenger) throw new NotFoundException('El pasajero no está asignado a este turno');
+      if (actor.role === 'DRIVER' && passenger.markedBy?.role === 'ADMIN') {
+        throw new ConflictException('Un administrador ya corrigió esta asistencia');
+      }
 
-    const pending = attendance === 'PENDING';
-    const updated = await this.prisma.shiftPassenger.update({
-      where: { id: passenger.id },
-      data: {
-        attendance,
-        markedAt: pending ? null : new Date(),
-        markedById: pending ? null : actor.id,
-      },
-      include: { worker: true },
+      const pending = attendance === 'PENDING';
+      return tx.shiftPassenger.update({
+        where: { id: passenger.id },
+        data: {
+          attendance,
+          markedAt: pending ? null : new Date(),
+          markedById: pending ? null : actor.id,
+        },
+        include: { worker: true },
+      });
     });
 
     await this.audit.record({
@@ -260,6 +273,17 @@ export class AttendanceService {
       attendance: updated.attendance,
       markedAt: updated.markedAt?.toISOString() ?? null,
     };
+  }
+
+  private assertWithinWindow(shiftDate: Date) {
+    const today = this.today();
+    if (this.canMark(shiftDate, today)) return;
+    const date = shiftDate.toISOString().slice(0, 10);
+    throw new ConflictException(
+      date > today
+        ? `Todavía no se puede marcar la asistencia: el turno es el ${date}`
+        : 'El plazo para marcar terminó. Pide la corrección a un administrador',
+    );
   }
 
   /** Resumen de asistencia de todos los turnos activos de un día (hoy por defecto). */

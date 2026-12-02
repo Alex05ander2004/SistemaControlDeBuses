@@ -7,7 +7,6 @@ jest.setTimeout(120_000);
 
 const TZ = 'America/Lima';
 const MISSING_ID = '00000000-0000-4000-8000-000000000000';
-const time = (hhmm: string) => new Date(`1970-01-01T${hhmm}:00.000Z`);
 
 function addDays(date: string, days: number): string {
   const result = new Date(`${date}T00:00:00.000Z`);
@@ -67,13 +66,11 @@ describe('Asistencia (e2e)', () => {
           seats: 40,
         },
       }),
-      await ctx.prisma.schedule.create({
-        data: {
-          date: new Date(`${options.date ?? today}T00:00:00.000Z`),
-          departureTime: time(options.departure ?? '06:00'),
-          arrivalTime: time(options.arrival ?? '07:00'),
-        },
-      }),
+      await ctx.scheduleFor(
+        options.date ?? today,
+        options.departure ?? '06:00',
+        options.arrival ?? '07:00',
+      ),
     ];
     const shift = await ctx.prisma.shift.create({
       data: {
@@ -130,7 +127,7 @@ describe('Asistencia (e2e)', () => {
   });
 
   describe('GET /my/shifts como conductor', () => {
-    it('lista solo sus turnos activos desde hoy, ordenados, con avance y canMark', async () => {
+    it('lista sus turnos activos desde ayer, ordenados, con avance y canMark', async () => {
       const driver = await ctx.createUser('DRIVER');
       const [a, b] = [await ctx.createUser('WORKER'), await ctx.createUser('WORKER')];
       const later = await makeShift({
@@ -148,7 +145,8 @@ describe('Asistencia (e2e)', () => {
         workers: [a, b],
       });
       const next = await makeShift({ driver, date: tomorrow, workers: [a] });
-      await makeShift({ driver, date: yesterday }); // pasado: fuera por defecto
+      const previous = await makeShift({ driver, date: yesterday }); // todavía marcable
+      await makeShift({ driver, date: addDays(today, -2) }); // fuera del plazo y de la lista
       await makeShift({ driver, date: today, departure: '20:00', arrival: '21:00', active: false }); // inactivo
       await makeShift({ date: today }); // de otro conductor
 
@@ -157,13 +155,15 @@ describe('Asistencia (e2e)', () => {
 
       const res = await get('/my/shifts', await ctx.tokenFor(driver.username)).expect(200);
       expect(res.body.items.map((s: { id: string }) => s.id)).toEqual([
+        previous.id,
         sooner.id,
         later.id,
         next.id,
       ]);
-      expect(res.body.total).toBe(3);
+      expect(res.body.total).toBe(4);
 
-      const [first, second, third] = res.body.items;
+      const [past, first, second, third] = res.body.items;
+      expect(past).toMatchObject({ canMark: true, isToday: false });
       expect(first.summary).toEqual({ present: 1, absent: 1, pending: 0 });
       expect(first.canMark).toBe(true);
       expect(first.passengerCount).toBe(2);

@@ -233,7 +233,10 @@ describe('Auth y RBAC (e2e)', () => {
       // Simula que la rotación ocurrió hace un minuto (fuera del margen de gracia).
       await prisma.refreshToken.updateMany({
         where: { tokenHash: hashToken(first.split('=')[1]) },
-        data: { revokedAt: new Date(Date.now() - 60_000) },
+        data: {
+          revokedAt: new Date(Date.now() - 60_000),
+          rotatedAt: new Date(Date.now() - 60_000),
+        },
       });
 
       await request(app.getHttpServer()).post('/auth/refresh').set('Cookie', first).expect(401);

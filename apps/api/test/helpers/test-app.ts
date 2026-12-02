@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import * as argon2 from 'argon2';
 import request from 'supertest';
-import type { Role, User, UserStatus } from '../../src/generated/prisma/client';
+import type { Role, Schedule, User, UserStatus } from '../../src/generated/prisma/client';
 import type { PrismaService } from '../../src/prisma/prisma.service';
 import { configureApp } from '../../src/setup';
 import { startTestDb, TestDb } from './test-db';
@@ -17,6 +17,8 @@ export interface TestContext {
     role: Role,
     overrides?: Partial<Pick<User, 'status' | 'fullName' | 'dni'>>,
   ) => Promise<User>;
+  /** Devuelve el horario con esa fecha y horas, creándolo si no existe (son únicos). */
+  scheduleFor: (date: string, departure: string, arrival: string) => Promise<Schedule>;
   /** Inicia sesión y devuelve el access token. */
   tokenFor: (username: string) => Promise<string>;
   close: () => Promise<void>;
@@ -61,6 +63,18 @@ export async function createTestContext(): Promise<TestContext> {
           role,
           status: (overrides.status ?? 'ACTIVE') as UserStatus,
         },
+      });
+    },
+    scheduleFor(date, departure, arrival) {
+      const slot = {
+        date: new Date(`${date}T00:00:00.000Z`),
+        departureTime: new Date(`1970-01-01T${departure}:00.000Z`),
+        arrivalTime: new Date(`1970-01-01T${arrival}:00.000Z`),
+      };
+      return prisma.schedule.upsert({
+        where: { date_departureTime_arrivalTime: slot },
+        update: {},
+        create: slot,
       });
     },
     async tokenFor(username) {

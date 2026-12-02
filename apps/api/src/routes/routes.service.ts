@@ -4,7 +4,11 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { AuditService } from '../common/audit.service';
+import { LOCKS, withLocks, type Tx } from '../common/locks';
+import { upcomingShifts } from '../common/upcoming';
+import type { Env } from '../config/env';
 import type { Paginated } from '../common/pagination';
 import type { Prisma, Route } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -33,7 +37,12 @@ export class RoutesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly config: ConfigService<Env, true>,
   ) {}
+
+  private upcoming() {
+    return upcomingShifts(this.config.get('APP_TIMEZONE', { infer: true }));
+  }
 
   async list(query: ListRoutesQuery): Promise<Paginated<RouteDto>> {
     const where: Prisma.RouteWhereInput = {
@@ -65,7 +74,7 @@ export class RoutesService {
 
   async create(dto: CreateRouteDto, actorId: string): Promise<RouteDto> {
     this.assertDistinct(dto.origin, dto.destination);
-    await this.assertUnique(dto.origin, dto.destination);
+    await this.assertUnique(this.prisma, dto.origin, dto.destination);
 
     const route = await this.prisma.route.create({
       data: { origin: dto.origin, destination: dto.destination, active: dto.active ?? true },
@@ -82,30 +91,33 @@ export class RoutesService {
   }
 
   async update(id: string, dto: UpdateRouteDto, actorId: string): Promise<RouteDto> {
-    const current = await this.findOrFail(id);
-
-    if (dto.active === false && current.active) {
-      const shifts = await this.prisma.shift.count({ where: { routeId: id, active: true } });
-      if (shifts > 0) {
-        throw new ConflictException(
-          `La ruta tiene ${shifts} ${shifts === 1 ? 'turno activo' : 'turnos activos'}: desactívalos o reasígnalos primero`,
-        );
-      }
-    }
-
-    const origin = dto.origin ?? current.origin;
-    const destination = dto.destination ?? current.destination;
-    this.assertDistinct(origin, destination);
-    if (dto.origin !== undefined || dto.destination !== undefined) {
-      await this.assertUnique(origin, destination, id);
-    }
-
     const data: Prisma.RouteUpdateInput = {
       ...(dto.origin !== undefined && { origin: dto.origin }),
       ...(dto.destination !== undefined && { destination: dto.destination }),
       ...(dto.active !== undefined && { active: dto.active }),
     };
-    const route = await this.prisma.route.update({ where: { id }, data });
+
+    const { current, route } = await withLocks(this.prisma, [LOCKS.SHIFTS], async (tx) => {
+      const current = await tx.route.findUnique({ where: { id } });
+      if (!current) throw new NotFoundException('Ruta no encontrada');
+
+      if (dto.active === false && current.active) {
+        const shifts = await tx.shift.count({ where: { routeId: id, ...this.upcoming() } });
+        if (shifts > 0) {
+          throw new ConflictException(
+            `La ruta tiene ${shifts} ${shifts === 1 ? 'turno activo' : 'turnos activos'} desde hoy: desactívalos o reasígnalos primero`,
+          );
+        }
+      }
+
+      const origin = dto.origin ?? current.origin;
+      const destination = dto.destination ?? current.destination;
+      this.assertDistinct(origin, destination);
+      if (dto.origin !== undefined || dto.destination !== undefined) {
+        await this.assertUnique(tx, origin, destination, id);
+      }
+      return { current, route: await tx.route.update({ where: { id }, data }) };
+    });
 
     await this.audit.record({
       userId: actorId,
@@ -133,8 +145,8 @@ export class RoutesService {
   }
 
   /** La pareja (origen, destino) es única sin distinguir mayúsculas. */
-  private async assertUnique(origin: string, destination: string, excludeId?: string) {
-    const clash = await this.prisma.route.findFirst({
+  private async assertUnique(db: Tx, origin: string, destination: string, excludeId?: string) {
+    const clash = await db.route.findFirst({
       where: {
         origin: { equals: origin, mode: 'insensitive' },
         destination: { equals: destination, mode: 'insensitive' },

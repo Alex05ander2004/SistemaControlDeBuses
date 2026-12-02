@@ -11,6 +11,7 @@ import {
   Matches,
 } from 'class-validator';
 import { PaginationQuery } from '../common/pagination';
+import { IsOmittable } from '../common/validation';
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const dateMessage = (field: string) => ({ message: `${field} debe tener el formato AAAA-MM-DD` });
@@ -30,13 +31,13 @@ export class CreateShiftDto {
   @IsUUID()
   driverId!: string;
 
-  @IsOptional()
+  @IsOmittable()
   @IsBoolean()
   active?: boolean;
 }
 
 /** Todos los campos son opcionales; las reglas se validan contra el estado resultante del turno. */
-export class UpdateShiftDto extends PartialType(CreateShiftDto) {}
+export class UpdateShiftDto extends PartialType(CreateShiftDto, { skipNullProperties: false }) {}
 
 export class ListShiftsQuery extends PaginationQuery {
   /** Filtra por la fecha del horario (inclusive). */

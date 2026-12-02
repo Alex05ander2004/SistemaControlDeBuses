@@ -104,6 +104,7 @@ model Schedule {
 
   shifts Shift[]
 
+  @@unique([date, departureTime, arrivalTime])
   @@index([date])
   @@map("schedules")
 }
@@ -173,6 +174,8 @@ model RefreshToken {
   expiresAt DateTime  @map("expires_at")
   revokedAt DateTime? @map("revoked_at")
   createdAt DateTime  @default(now()) @map("created_at")
+  /// Fecha en que se canjeó por otro token. Un token revocado sin esta fecha se cerró a propósito.
+  rotatedAt DateTime? @map("rotated_at")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 

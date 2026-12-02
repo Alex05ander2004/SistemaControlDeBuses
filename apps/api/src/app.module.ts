@@ -1,11 +1,12 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AttendanceModule } from './attendance/attendance.module';
 import { AuthModule } from './auth/auth.module';
 import { BusesModule } from './buses/buses.module';
 import { AuditModule } from './common/audit.service';
+import { PrismaExceptionFilter } from './common/prisma-exception.filter';
 import { JwtAuthGuard, RolesGuard } from './auth/guards';
 import { validateEnv } from './config/env';
 import { HealthController } from './health/health.controller';
@@ -42,6 +43,7 @@ import { UsersModule } from './users/users.module';
   ],
   controllers: [HealthController],
   providers: [
+    { provide: APP_FILTER, useClass: PrismaExceptionFilter },
     // El orden importa: límite de peticiones, autenticación y luego roles.
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },

@@ -5,7 +5,7 @@ import { formatScheduleDate } from '@/features/schedules/types';
 import { OccupancyBar } from '@/features/shifts/occupancy-bar';
 import { MarkedProgress } from './attendance-bars';
 import { useMyShifts } from './attendance-api';
-import { todayLocal } from './types';
+import { lockedMessage, todayLocal } from './types';
 
 export function DriverShiftsPage() {
   const shifts = useMyShifts({ page: 1, pageSize: 50 });
@@ -79,7 +79,7 @@ export function DriverShiftsPage() {
                 <MarkedProgress summary={summary} total={shift.passengerCount} className="mt-4" />
                 {shift.canMark === false && (
                   <p className="mt-2 text-xs text-muted-foreground">
-                    Podrás marcar la asistencia el día del turno.
+                    {lockedMessage(shift.schedule.date, today)}
                   </p>
                 )}
               </Link>

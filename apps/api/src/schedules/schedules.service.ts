@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { AuditService } from '../common/audit.service';
+import { LOCKS, withLocks, type Tx } from '../common/locks';
 import type { Paginated } from '../common/pagination';
 import type { Prisma, Schedule } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -91,7 +92,7 @@ export class SchedulesService {
     this.assertOrder(dto.departureTime, dto.arrivalTime);
     const departureTime = timeToDate(dto.departureTime);
     const arrivalTime = timeToDate(dto.arrivalTime);
-    await this.assertUnique(date, departureTime, arrivalTime);
+    await this.assertUnique(this.prisma, date, departureTime, arrivalTime);
 
     const schedule = await this.prisma.schedule.create({
       data: { date, departureTime, arrivalTime },
@@ -108,36 +109,41 @@ export class SchedulesService {
   }
 
   async update(id: string, dto: UpdateScheduleDto, actorId: string): Promise<ScheduleDto> {
-    const current = await this.findOrFail(id);
+    const newDate = dto.date !== undefined ? parseDate(dto.date, 'date') : undefined;
 
-    const date = dto.date !== undefined ? parseDate(dto.date, 'date') : current.date;
-    const departure = dto.departureTime ?? formatTime(current.departureTime);
-    const arrival = dto.arrivalTime ?? formatTime(current.arrivalTime);
-    this.assertOrder(departure, arrival);
+    const { schedule, data } = await withLocks(this.prisma, [LOCKS.SHIFTS], async (tx) => {
+      const current = await tx.schedule.findUnique({ where: { id } });
+      if (!current) throw new NotFoundException('Horario no encontrado');
 
-    const departureTime = timeToDate(departure);
-    const arrivalTime = timeToDate(arrival);
-    await this.assertUnique(date, departureTime, arrivalTime, id);
+      const date = newDate ?? current.date;
+      const departure = dto.departureTime ?? formatTime(current.departureTime);
+      const arrival = dto.arrivalTime ?? formatTime(current.arrivalTime);
+      this.assertOrder(departure, arrival);
 
-    const changesSlot =
-      date.getTime() !== current.date.getTime() ||
-      departureTime.getTime() !== current.departureTime.getTime() ||
-      arrivalTime.getTime() !== current.arrivalTime.getTime();
-    if (changesSlot) {
-      const shifts = await this.prisma.shift.count({ where: { scheduleId: id } });
-      if (shifts > 0) {
-        throw new ConflictException(
-          `No se puede modificar: el horario está asignado a ${shifts} ${shifts === 1 ? 'turno' : 'turnos'}. Reasigna o desactiva esos turnos primero`,
-        );
+      const departureTime = timeToDate(departure);
+      const arrivalTime = timeToDate(arrival);
+      await this.assertUnique(tx, date, departureTime, arrivalTime, id);
+
+      const changesSlot =
+        date.getTime() !== current.date.getTime() ||
+        departureTime.getTime() !== current.departureTime.getTime() ||
+        arrivalTime.getTime() !== current.arrivalTime.getTime();
+      if (changesSlot) {
+        const shifts = await tx.shift.count({ where: { scheduleId: id } });
+        if (shifts > 0) {
+          throw new ConflictException(
+            `No se puede modificar: el horario está asignado a ${shifts} ${shifts === 1 ? 'turno' : 'turnos'}. Reasigna o desactiva esos turnos primero`,
+          );
+        }
       }
-    }
 
-    const data: Prisma.ScheduleUpdateInput = {
-      ...(dto.date !== undefined && { date }),
-      ...(dto.departureTime !== undefined && { departureTime }),
-      ...(dto.arrivalTime !== undefined && { arrivalTime }),
-    };
-    const schedule = await this.prisma.schedule.update({ where: { id }, data });
+      const data: Prisma.ScheduleUpdateInput = {
+        ...(dto.date !== undefined && { date }),
+        ...(dto.departureTime !== undefined && { departureTime }),
+        ...(dto.arrivalTime !== undefined && { arrivalTime }),
+      };
+      return { schedule: await tx.schedule.update({ where: { id }, data }), data };
+    });
 
     await this.audit.record({
       userId: actorId,
@@ -151,16 +157,20 @@ export class SchedulesService {
 
   /** Un horario libre se puede borrar; si algún turno lo usa se rechaza con 409. */
   async remove(id: string, actorId: string): Promise<void> {
-    const schedule = await this.findOrFail(id);
+    const schedule = await withLocks(this.prisma, [LOCKS.SHIFTS], async (tx) => {
+      const current = await tx.schedule.findUnique({ where: { id } });
+      if (!current) throw new NotFoundException('Horario no encontrado');
 
-    const shifts = await this.prisma.shift.count({ where: { scheduleId: id } });
-    if (shifts > 0) {
-      throw new ConflictException(
-        `No se puede eliminar: el horario está asignado a ${shifts} ${shifts === 1 ? 'turno' : 'turnos'}`,
-      );
-    }
+      const shifts = await tx.shift.count({ where: { scheduleId: id } });
+      if (shifts > 0) {
+        throw new ConflictException(
+          `No se puede eliminar: el horario está asignado a ${shifts} ${shifts === 1 ? 'turno' : 'turnos'}`,
+        );
+      }
+      await tx.schedule.delete({ where: { id } });
+      return current;
+    });
 
-    await this.prisma.schedule.delete({ where: { id } });
     await this.audit.record({
       userId: actorId,
       action: 'SCHEDULE_DELETED',
@@ -188,12 +198,13 @@ export class SchedulesService {
   }
 
   private async assertUnique(
+    db: Tx,
     date: Date,
     departureTime: Date,
     arrivalTime: Date,
     excludeId?: string,
   ) {
-    const clash = await this.prisma.schedule.findFirst({
+    const clash = await db.schedule.findFirst({
       where: { date, departureTime, arrivalTime, ...(excludeId && { id: { not: excludeId } }) },
     });
     if (clash) {

@@ -1,4 +1,13 @@
-import { Body, Controller, Get, HttpCode, Post, Req, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Post,
+  Req,
+  Res,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Throttle } from '@nestjs/throttler';
 import type { CookieOptions, Request, Response } from 'express';
@@ -31,8 +40,9 @@ export class AuthController {
     try {
       return this.respond(res, await this.auth.refresh(req.cookies?.[REFRESH_COOKIE]));
     } catch (error) {
-      // En una carrera la cookie nueva ya la fijó la otra petición: no se debe borrar.
-      if (!(error instanceof RefreshRaceException)) {
+      // Solo se borra la cookie si la sesión ya no vale. Un fallo pasajero (p. ej. la base caída)
+      // no debe cerrarla, y en una carrera la cookie nueva ya la fijó la otra petición.
+      if (error instanceof UnauthorizedException && !(error instanceof RefreshRaceException)) {
         res.clearCookie(REFRESH_COOKIE, this.cookieOptions());
       }
       throw error;
