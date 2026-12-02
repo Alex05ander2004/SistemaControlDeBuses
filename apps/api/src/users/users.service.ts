@@ -12,6 +12,8 @@ import type { Prisma, Role, Sex, User, UserStatus } from '../generated/prisma/cl
 import { PrismaService } from '../prisma/prisma.service';
 import type { CreateUserDto, ListUsersQuery, UpdateUserDto } from './users.dto';
 
+/** Candado para los cambios de rol o estado: protege la regla del último administrador. */
+const USERS_LOCK_KEY = 424243;
 export const AGE_MIN = 18;
 export const AGE_MAX = 60;
 
@@ -174,16 +176,10 @@ export class UsersService {
 
     const nextRole = dto.role ?? current.role;
     const nextStatus = dto.status ?? current.status;
-    const losesAdmin =
-      current.role === 'ADMIN' && (nextRole !== 'ADMIN' || nextStatus !== 'ACTIVE');
-
-    if (losesAdmin && current.status === 'ACTIVE') {
-      if (id === actorId) {
-        throw new ForbiddenException(
-          'No puedes quitarte tu propio rol de administrador ni desactivar tu cuenta',
-        );
-      }
-      await this.assertAnotherActiveAdmin(id);
+    const changesAccess = nextRole !== current.role || nextStatus !== current.status;
+    // Nadie cambia su propio rol ni su propio estado, en ningún sentido.
+    if (id === actorId && changesAccess) {
+      throw new ForbiddenException('No puedes cambiar tu propio rol ni el estado de tu cuenta');
     }
 
     const stopsDriving =
@@ -216,7 +212,10 @@ export class UsersService {
       ...(dto.password !== undefined && { passwordHash: await argon2.hash(dto.password) }),
     };
 
-    const user = await this.prisma.user.update({ where: { id }, data });
+    const user =
+      dto.role === undefined && dto.status === undefined
+        ? await this.prisma.user.update({ where: { id }, data })
+        : await this.updateAccess(id, data);
 
     // Desactivar o cambiar la contraseña cierra las sesiones abiertas del usuario.
     if (dto.password !== undefined || (dto.status === 'INACTIVE' && current.status === 'ACTIVE')) {
@@ -267,12 +266,31 @@ export class UsersService {
     if (problems.length > 0) throw new ConflictException(problems.join('. '));
   }
 
-  private async assertAnotherActiveAdmin(excludeId: string) {
-    const others = await this.prisma.user.count({
-      where: { role: 'ADMIN', status: 'ACTIVE', id: { not: excludeId } },
+  /**
+   * Actualiza rol o estado bajo candado: la comprobación del último administrador y la escritura
+   * ocurren juntas, de modo que dos peticiones simultáneas no puedan dejar el sistema sin ninguno.
+   * Dentro de la transacción solo se usa `tx`.
+   */
+  private updateAccess(id: string, data: Prisma.UserUpdateInput): Promise<User> {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$executeRawUnsafe(`SELECT pg_advisory_xact_lock(${USERS_LOCK_KEY})`);
+
+      const current = await tx.user.findUnique({ where: { id } });
+      if (!current) throw new NotFoundException('Usuario no encontrado');
+      const losesAdmin =
+        current.role === 'ADMIN' &&
+        current.status === 'ACTIVE' &&
+        ((data.role ?? current.role) !== 'ADMIN' || (data.status ?? current.status) !== 'ACTIVE');
+
+      if (losesAdmin) {
+        const others = await tx.user.count({
+          where: { role: 'ADMIN', status: 'ACTIVE', id: { not: id } },
+        });
+        if (others === 0) {
+          throw new ForbiddenException('Debe quedar al menos un administrador activo');
+        }
+      }
+      return tx.user.update({ where: { id }, data });
     });
-    if (others === 0) {
-      throw new ForbiddenException('Debe quedar al menos un administrador activo');
-    }
   }
 }

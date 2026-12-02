@@ -105,7 +105,8 @@ export function AppLayout() {
           </div>
         </header>
         <main className="flex-1 p-4 lg:p-8">
-          <Outlet />
+          {/* La clave remonta la página si cambia la cuenta: sin estado ni datos de la anterior. */}
+          <Outlet key={user.id} />
         </main>
       </div>
     </div>

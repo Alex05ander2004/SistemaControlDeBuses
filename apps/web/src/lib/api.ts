@@ -20,7 +20,11 @@ export function setAccessToken(token: string | null) {
   accessToken = token;
 }
 
-type RefreshHandler = () => Promise<boolean>;
+/**
+ * `true`: sesión renovada, reintentar. `false`: sesión perdida. `'changed'`: la cookie es ya de otra
+ * cuenta; la petición no se reintenta para no ejecutarla en nombre de esa otra persona.
+ */
+type RefreshHandler = () => Promise<boolean | 'changed'>;
 let refreshHandler: RefreshHandler | null = null;
 
 /** Registra cómo renovar la sesión cuando una petición responde 401. */
@@ -47,9 +51,10 @@ async function request(path: string, init: RequestInit): Promise<Response> {
 
   // El access token dura 15 min: ante un 401 se renueva la sesión y se reintenta una vez.
   if (response.status === 401 && refreshHandler && !path.startsWith('/auth/')) {
-    if (await refreshHandler()) {
+    const result = await refreshHandler();
+    if (result === true) {
       response = await send(path, init);
-    } else {
+    } else if (result === false) {
       window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
     }
   }

@@ -18,3 +18,6 @@ uploads/
 # Prisma client generado
 apps/api/src/generated/
 *.tsbuildinfo
+
+# Informe de seguridad: no publicar mientras haya puntos abiertos
+docs/revision-seguridad.md

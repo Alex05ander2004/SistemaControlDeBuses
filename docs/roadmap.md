@@ -6,7 +6,7 @@
 | 1    | Diseño: requisitos, modelo ER, sistema de diseño (Stitch), scaffold de `web`                              | Hecha     |
 | 2    | Backend base: scaffold NestJS, Prisma, migraciones, seed, auth + RBAC                                     | Hecha     |
 | 3    | Módulos (vertical API + UI + tests): Usuarios → Buses → Rutas → Horarios → Turnos → Asistencia → Reportes | Hecha     |
-| 4    | Calidad: revisión de código, auditoría de seguridad, E2E, accesibilidad                                   | Pendiente |
+| 4    | Calidad: revisión de código, auditoría de seguridad, E2E, accesibilidad                                   | En curso  |
 | 5    | Despliegue y documentación final                                                                          | Pendiente |
 
 ## Extras previstos (tras el MVP)

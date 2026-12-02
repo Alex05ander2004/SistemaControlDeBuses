@@ -9,18 +9,25 @@ import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import type { Role } from '../generated/prisma/client';
 import { AuthenticatedRequest, IS_PUBLIC_KEY, ROLES_KEY } from '../common/decorators';
+import { PrismaService } from '../prisma/prisma.service';
 
 interface AccessTokenPayload {
   sub: string;
-  role: Role;
 }
 
-/** Guard global: toda ruta exige un access token válido salvo las marcadas con @Public(). */
+const INVALID_SESSION = 'Sesión inválida o expirada';
+
+/**
+ * Guard global: toda ruta exige un access token válido salvo las marcadas con @Public().
+ * El rol y el estado se leen de la base en cada petición, no del token: degradar o desactivar a un
+ * usuario tiene efecto inmediato.
+ */
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     private readonly jwt: JwtService,
+    private readonly prisma: PrismaService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -34,12 +41,21 @@ export class JwtAuthGuard implements CanActivate {
     const [scheme, token] = request.headers.authorization?.split(' ') ?? [];
     if (scheme !== 'Bearer' || !token) throw new UnauthorizedException('Sesión requerida');
 
+    let userId: string;
     try {
-      const payload = await this.jwt.verifyAsync<AccessTokenPayload>(token);
-      request.user = { id: payload.sub, role: payload.role };
+      userId = (await this.jwt.verifyAsync<AccessTokenPayload>(token)).sub;
     } catch {
-      throw new UnauthorizedException('Sesión inválida o expirada');
+      throw new UnauthorizedException(INVALID_SESSION);
     }
+
+    // Fuera del try: un fallo de la base es un 500, no una sesión inválida.
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { role: true, status: true },
+    });
+    if (!user || user.status !== 'ACTIVE') throw new UnauthorizedException(INVALID_SESSION);
+
+    request.user = { id: userId, role: user.role };
     return true;
   }
 }

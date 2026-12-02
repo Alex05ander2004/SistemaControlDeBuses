@@ -68,7 +68,8 @@ npm test --workspace @airova/api
 
 - No hay borrado: se desactiva con `status: INACTIVE`, lo que cierra sus sesiones y bloquea el acceso.
 - Edad entre 18 y 60 años (regla heredada del sistema anterior). Usuario y correo se guardan en minúsculas y son únicos, igual que el DNI (409 si se repiten).
-- Un administrador no puede desactivarse ni quitarse el rol a sí mismo, y siempre debe quedar al menos un administrador activo.
+- Nadie puede cambiar su propio rol ni el estado de su cuenta, y siempre debe quedar al menos un administrador activo (comprobado bajo candado, también con peticiones simultáneas).
+- Rol y estado se leen de la base en cada petición: degradar o desactivar tiene efecto inmediato, sin esperar a que caduque el token.
 - Cambiar la contraseña o desactivar a un usuario revoca sus refresh tokens.
 - Crear y editar deja un registro en `audit_logs` (solo nombres de campos, nunca contraseñas).
 - Pendiente: foto de perfil (`photoUrl` existe en el modelo, falta el almacenamiento de archivos).

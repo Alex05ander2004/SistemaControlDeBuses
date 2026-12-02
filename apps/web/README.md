@@ -11,9 +11,11 @@ npm test --workspace @airova/web
 npm run build --workspace @airova/web
 ```
 
-## Login simulado (solo desarrollo)
+## Sesión
 
-Mientras no exista la API (Fase 2), `.env.development` activa `VITE_MOCK_AUTH=true`, que solo funciona con `import.meta.env.DEV`. Usuarios: `admin`, `conductor` y `colaborador`, con cualquier contraseña. Al conectar la API se elimina la simulación.
+La web usa la API real (ver la puesta en marcha en el README de la raíz) y debe abrirse en `http://localhost:5173`: la API solo acepta ese origen. El token de acceso vive en memoria y la sesión se renueva con una cookie `httpOnly`. La caché de datos se vacía al entrar, al salir, al expirar y si otra pestaña cambia de cuenta.
+
+Para trabajar en la interfaz sin API se puede activar un login simulado creando `.env.development.local` con `VITE_MOCK_AUTH=true` (usuarios `admin`, `conductor` y `colaborador`, cualquier contraseña). Solo funciona en desarrollo.
 
 ## Estructura
 

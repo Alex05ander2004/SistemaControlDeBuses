@@ -1,22 +1,16 @@
-<<<<<<< HEAD
-
-# SistemaControlDeBuses
-
-=======
-
 # AIROVA - Sistema de Control de Buses
 
-Plataforma web para administrar buses, rutas, horarios y turnos, y registrar la asistencia de los trabajadores transportados. Reescritura completa de un proyecto académico, con arquitectura por capas, base de datos versionada y seguridad real.
+Plataforma web para administrar buses, rutas, horarios y turnos, y registrar la asistencia de los trabajadores transportados. Reescritura completa de un proyecto académico, con arquitectura por capas, base de datos versionada y control de acceso por roles.
 
-> Estado: **Fase 2 completada** (frontend base, API con autenticación y roles). Los módulos de negocio llegan en la Fase 3.
+> Estado: los módulos de negocio están completos (Fases 0 a 3). En curso la **Fase 4** (revisión de seguridad y calidad). Todavía no está preparado para producción: ver [Roadmap](docs/roadmap.md).
 
-## Roles
+## Funciones
 
-| Rol    | Puede                                                             |
-| ------ | ----------------------------------------------------------------- |
-| ADMIN  | Gestionar usuarios, buses, rutas, horarios y turnos; ver reportes |
-| DRIVER | Ver sus turnos y marcar la asistencia de los pasajeros            |
-| WORKER | Ver su perfil, sus turnos y rutas                                 |
+| Rol    | Puede                                                                                                                         |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| ADMIN  | Gestionar usuarios, buses, rutas, horarios y turnos; asignar pasajeros; corregir asistencia; ver reportes y exportarlos a CSV |
+| DRIVER | Ver sus turnos y marcar la asistencia de los pasajeros                                                                        |
+| WORKER | Ver sus turnos y el estado de su asistencia                                                                                   |
 
 ## Stack
 
@@ -24,7 +18,7 @@ React + Vite + TypeScript · NestJS · Prisma · PostgreSQL 16 · JWT · Docker 
 
 ## Requisitos
 
-- Node.js 22 (ver `.nvmrc`)
+- Node.js 22.12 o superior (ver `.nvmrc`)
 - Docker Desktop (para PostgreSQL local)
 
 ## Puesta en marcha
@@ -35,9 +29,9 @@ React + Vite + TypeScript · NestJS · Prisma · PostgreSQL 16 · JWT · Docker 
    cp .env.example .env
    ```
 
-   Genera `JWT_ACCESS_SECRET` con `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` y define `SEED_ADMIN_PASSWORD` (mínimo 12 caracteres).
+   Cambia `POSTGRES_PASSWORD` (y la misma clave dentro de `DATABASE_URL`), genera `JWT_ACCESS_SECRET` con `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` y define `SEED_ADMIN_PASSWORD` (mínimo 12 caracteres).
 
-2. Levanta PostgreSQL, con Docker (`docker compose up -d db`, expuesto en el puerto **5433** para no chocar con un PostgreSQL local en el 5432) o con un PostgreSQL propio. En ese caso crea la base y el usuario y ajusta `DATABASE_URL`:
+2. Levanta PostgreSQL, con Docker (`docker compose up -d db`; escucha solo en `127.0.0.1:5433`, para no chocar con un PostgreSQL local en el 5432) o con un PostgreSQL propio. En ese caso crea la base y el usuario y ajusta `DATABASE_URL`:
 
    ```sql
    CREATE USER airova WITH PASSWORD 'tu_clave';
@@ -59,7 +53,7 @@ React + Vite + TypeScript · NestJS · Prisma · PostgreSQL 16 · JWT · Docker 
    npm run dev:web   # http://localhost:5173
    ```
 
-Inicia sesión con el usuario `admin` (o `SEED_ADMIN_USERNAME`) y la contraseña de `SEED_ADMIN_PASSWORD`. Con `SEED_SAMPLE_DATA=true` el seed crea además un conductor y un colaborador (`conductor` y `colaborador`, misma contraseña), buses, una ruta, un horario y un turno de ejemplo.
+Inicia sesión con el usuario `admin` (o `SEED_ADMIN_USERNAME`) y la contraseña de `SEED_ADMIN_PASSWORD`. Con `SEED_SAMPLE_DATA=true` (solo para desarrollo) el seed crea además un conductor y un colaborador (`conductor` y `colaborador`, misma contraseña), buses, una ruta, un horario y un turno de ejemplo.
 
 ## Pruebas
 
@@ -71,6 +65,8 @@ Los tests de la API usan PostgreSQL embebido (PGlite) con las migraciones reales
 
 ## Documentación
 
+- [API: endpoints y reglas de negocio](apps/api/README.md)
+- [Web](apps/web/README.md)
 - [Roadmap](docs/roadmap.md)
 - [Requisitos](docs/requirements.md)
 - [Modelo de datos](docs/data-model.md)
@@ -80,5 +76,3 @@ Los tests de la API usan PostgreSQL embebido (PGlite) con las migraciones reales
 ## Autores
 
 Proyecto original: Añazco Huamanquispe, Andre · Vilca Quispe, Frank's Javier · Huisa Perez, Willy Alexander · Huichi Santander, Gersson A. · Jaita Chura, José Manuel.
-
-> > > > > > > f0bf2dc (chore: bootstrap monorepo, docs and CI)

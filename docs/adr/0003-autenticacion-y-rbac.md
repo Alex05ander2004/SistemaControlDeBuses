@@ -16,7 +16,8 @@ El legado no autenticaba la API; la protección de rutas existía solo en el cli
 - `helmet`, rate limiting en login, CORS restringido al origen del web, validación de DTOs.
 - El rol solo lo asigna un ADMIN; el registro público no existe.
 - Guards globales en este orden: límite de peticiones (login: 5 por minuto), autenticación (todo exige token salvo `@Public()`) y roles (`@Roles()`).
-- El access token no se revalida contra la BD en cada petición: un usuario desactivado conserva acceso hasta 15 min como máximo, pero no puede renovar la sesión.
+- En cada petición autenticada el guard lee rol y estado desde la BD (el rol del token no se usa): degradar o desactivar a un usuario tiene efecto inmediato. Cuesta una consulta por clave primaria.
+- Nadie puede cambiar su propio rol ni el estado de su cuenta, y los cambios de rol o estado se hacen bajo candado para que siempre quede al menos un administrador activo.
 
 ## Consecuencias
 

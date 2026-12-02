@@ -7,8 +7,9 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
     ports:
-      # 5433 en el host para no chocar con un PostgreSQL local en el 5432
-      - '${POSTGRES_PORT:-5433}:5432'
+      # Solo accesible desde este equipo (no desde la red). 5433 para no chocar con un PostgreSQL
+      # local en el 5432.
+      - '127.0.0.1:${POSTGRES_PORT:-5433}:5432'
     volumes:
       - airova_pgdata:/var/lib/postgresql/data
     healthcheck:

@@ -419,26 +419,105 @@ describe('Usuarios (e2e)', () => {
         .expect(200);
     });
 
-    it('no permite dejar el sistema sin administradores activos', async () => {
-      // Se aísla el escenario: solo quedan A (activo) y B (desactivado con token aún vigente).
+    it('dos administradores que se desactivan a la vez no dejan el sistema sin ninguno', async () => {
       const a = await ctx.createUser('ADMIN');
       const b = await ctx.createUser('ADMIN');
-      const tokenB = await ctx.tokenFor(b.username);
+      const [tokenA, tokenB] = [await ctx.tokenFor(a.username), await ctx.tokenFor(b.username)];
       await ctx.prisma.user.updateMany({
         where: { role: 'ADMIN', id: { notIn: [a.id, b.id] } },
         data: { status: 'INACTIVE' },
       });
-      await ctx.prisma.user.update({ where: { id: b.id }, data: { status: 'INACTIVE' } });
 
-      // B (inactivo, con token válido hasta 15 min) intenta desactivar a A, el último activo.
-      const res = await request(http)
-        .patch(`/users/${a.id}`)
-        .set(auth(tokenB))
-        .send({ status: 'INACTIVE' })
+      const responses = await Promise.all([
+        request(http).patch(`/users/${b.id}`).set(auth(tokenA)).send({ status: 'INACTIVE' }),
+        request(http).patch(`/users/${a.id}`).set(auth(tokenB)).send({ status: 'INACTIVE' }),
+      ]);
+
+      const statuses = responses.map((res) => res.status).sort();
+      expect(statuses[0]).toBe(200);
+      expect([401, 403]).toContain(statuses[1]);
+      expect(await ctx.prisma.user.count({ where: { role: 'ADMIN', status: 'ACTIVE' } })).toBe(1);
+    });
+  });
+
+  describe('cambios de acceso con un token todavía vigente', () => {
+    async function twoAdmins() {
+      const boss = await ctx.createUser('ADMIN');
+      const target = await ctx.createUser('ADMIN');
+      return {
+        boss,
+        target,
+        bossToken: await ctx.tokenFor(boss.username),
+        targetToken: await ctx.tokenFor(target.username),
+      };
+    }
+
+    it('un admin degradado no puede devolverse el rol', async () => {
+      const { target, bossToken, targetToken } = await twoAdmins();
+      await request(http)
+        .patch(`/users/${target.id}`)
+        .set(auth(bossToken))
+        .send({ role: 'WORKER' })
+        .expect(200);
+
+      await request(http)
+        .patch(`/users/${target.id}`)
+        .set(auth(targetToken))
+        .send({ role: 'ADMIN' })
         .expect(403);
-      expect(res.body.message).toMatch(/al menos un administrador activo/i);
-      const stillActive = await ctx.prisma.user.findUnique({ where: { id: a.id } });
-      expect(stillActive?.status).toBe('ACTIVE');
+      await request(http).get('/users').set(auth(targetToken)).expect(403);
+      const row = await ctx.prisma.user.findUnique({ where: { id: target.id } });
+      expect(row?.role).toBe('WORKER');
+    });
+
+    it('un usuario desactivado pierde el acceso de inmediato y no puede crear cuentas', async () => {
+      const { target, bossToken, targetToken } = await twoAdmins();
+      await request(http)
+        .patch(`/users/${target.id}`)
+        .set(auth(bossToken))
+        .send({ status: 'INACTIVE' })
+        .expect(200);
+
+      await request(http).get('/auth/me').set(auth(targetToken)).expect(401);
+      await post(
+        validUser({ username: 'puerta', email: 'puerta@x.test', dni: '55550001', role: 'ADMIN' }),
+        targetToken,
+      ).expect(401);
+      await request(http)
+        .patch(`/users/${target.id}`)
+        .set(auth(targetToken))
+        .send({ status: 'ACTIVE' })
+        .expect(401);
+    });
+
+    it('un cambio de rol se aplica al instante en ambos sentidos', async () => {
+      const worker = await ctx.createUser('WORKER');
+      const token = await ctx.tokenFor(worker.username);
+      await request(http).get('/users').set(auth(token)).expect(403);
+      await ctx.prisma.user.update({ where: { id: worker.id }, data: { role: 'ADMIN' } });
+      await request(http).get('/users').set(auth(token)).expect(200);
+    });
+
+    it('el token de un usuario que ya no existe se rechaza', async () => {
+      const ghost = await ctx.createUser('ADMIN');
+      const token = await ctx.tokenFor(ghost.username);
+      await ctx.prisma.refreshToken.deleteMany({ where: { userId: ghost.id } });
+      await ctx.prisma.user.delete({ where: { id: ghost.id } });
+      await request(http).get('/users').set(auth(token)).expect(401);
+    });
+
+    it('nadie cambia su propio rol ni estado, pero sí puede reenviar los mismos valores', async () => {
+      const { target, targetToken } = await twoAdmins();
+      await request(http)
+        .patch(`/users/${target.id}`)
+        .set(auth(targetToken))
+        .send({ role: 'DRIVER' })
+        .expect(403);
+      await request(http)
+        .patch(`/users/${target.id}`)
+        .set(auth(targetToken))
+        .send({ role: 'ADMIN', status: 'ACTIVE', fullName: 'Mismo Acceso' })
+        .expect(200);
     });
   });
 });
