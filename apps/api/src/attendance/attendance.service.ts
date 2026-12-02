@@ -65,6 +65,11 @@ export interface OverviewItemDto extends ShiftDto {
   summary: AttendanceSummary;
 }
 
+/** Al conductor le basta con los últimos dígitos del DNI para distinguir a dos personas. */
+export function maskDni(dni: string): string {
+  return `${'•'.repeat(Math.max(dni.length - 3, 0))}${dni.slice(-3)}`;
+}
+
 export function summarize(passengers: { attendance: Attendance }[]): AttendanceSummary {
   const summary = { present: 0, absent: 0, pending: 0 };
   for (const { attendance } of passengers) {
@@ -187,8 +192,10 @@ export class AttendanceService {
         include: detailInclude,
       });
       if (!shift) throw new NotFoundException('Turno no encontrado');
+      const detail = toShiftDetail(shift);
       return {
-        ...toShiftDetail(shift),
+        ...detail,
+        passengers: detail.passengers.map((p) => ({ ...p, dni: maskDni(p.dni) })),
         summary: summarize(shift.passengers),
         canMark: this.canMark(shift.schedule.date, today),
         isToday: this.isToday(shift.schedule.date, today),
@@ -269,7 +276,7 @@ export class AttendanceService {
     return {
       workerId: updated.workerId,
       fullName: updated.worker.fullName,
-      dni: updated.worker.dni,
+      dni: actor.role === 'DRIVER' ? maskDni(updated.worker.dni) : updated.worker.dni,
       attendance: updated.attendance,
       markedAt: updated.markedAt?.toISOString() ?? null,
     };

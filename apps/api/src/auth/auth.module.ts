@@ -5,6 +5,8 @@ import type { Env } from '../config/env';
 import { UsersModule } from '../users/users.module';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
+import { LoginAttempts } from './login-attempts';
+import { TokenCleanup } from './token-cleanup';
 
 @Module({
   imports: [
@@ -18,7 +20,7 @@ import { AuthService } from './auth.service';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService],
+  providers: [AuthService, LoginAttempts, TokenCleanup],
   exports: [JwtModule],
 })
 export class AuthModule {}

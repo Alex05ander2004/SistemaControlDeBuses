@@ -29,7 +29,7 @@ React + Vite + TypeScript · NestJS · Prisma · PostgreSQL 16 · JWT · Docker 
    cp .env.example .env
    ```
 
-   Cambia `POSTGRES_PASSWORD` (y la misma clave dentro de `DATABASE_URL`), genera `JWT_ACCESS_SECRET` con `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` y define `SEED_ADMIN_PASSWORD` (mínimo 12 caracteres).
+   Cambia `POSTGRES_PASSWORD` (y la misma clave dentro de `DATABASE_URL`), genera `JWT_ACCESS_SECRET` con `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` y define `SEED_ADMIN_PASSWORD` (mínimo 12 caracteres). `NODE_ENV` es obligatorio (en local, `development`).
 
 2. Levanta PostgreSQL, con Docker (`docker compose up -d db`; escucha solo en `127.0.0.1:5433`, para no chocar con un PostgreSQL local en el 5432) o con un PostgreSQL propio. En ese caso crea la base y el usuario y ajusta `DATABASE_URL`:
 
@@ -53,7 +53,7 @@ React + Vite + TypeScript · NestJS · Prisma · PostgreSQL 16 · JWT · Docker 
    npm run dev:web   # http://localhost:5173
    ```
 
-Inicia sesión con el usuario `admin` (o `SEED_ADMIN_USERNAME`) y la contraseña de `SEED_ADMIN_PASSWORD`. Con `SEED_SAMPLE_DATA=true` (solo para desarrollo) el seed crea además un conductor y un colaborador (`conductor` y `colaborador`, misma contraseña), buses, una ruta, un horario y un turno de ejemplo.
+Inicia sesión con el usuario `admin` (o `SEED_ADMIN_USERNAME`) y la contraseña de `SEED_ADMIN_PASSWORD`. Con `SEED_SAMPLE_DATA=true` (solo para desarrollo) el seed crea además un conductor y un colaborador (`conductor` y `colaborador`, con la contraseña de `SEED_SAMPLE_PASSWORD`), buses, una ruta y un turno para el día de hoy. No se permite en producción.
 
 ## Pruebas
 
@@ -67,6 +67,7 @@ Los tests de la API usan PostgreSQL embebido (PGlite) con las migraciones reales
 
 - [API: endpoints y reglas de negocio](apps/api/README.md)
 - [Web](apps/web/README.md)
+- [Despliegue](docs/despliegue.md)
 - [Roadmap](docs/roadmap.md)
 - [Requisitos](docs/requirements.md)
 - [Modelo de datos](docs/data-model.md)

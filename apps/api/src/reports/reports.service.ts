@@ -327,7 +327,10 @@ export class ReportsService {
   }
 
   /** Exportación CSV con los mismos filtros del reporte (sin paginación). */
-  async attendanceCsv(filters: AttendanceFilters): Promise<{ filename: string; content: string }> {
+  async attendanceCsv(
+    filters: AttendanceFilters,
+    actorId: string,
+  ): Promise<{ filename: string; content: string }> {
     const range = this.resolveRange(filters);
     const where: Prisma.ShiftPassengerWhereInput = {
       ...this.baseWhere(range, filters.shiftId),
@@ -376,6 +379,19 @@ export class ReportsService {
           row.markedBy,
         ]),
     );
+    // Salen datos personales del sistema: queda constancia de quién y de qué rango.
+    await this.audit.record({
+      userId: actorId,
+      action: 'REPORT_EXPORTED',
+      entity: 'AttendanceReport',
+      changes: {
+        from: range.from,
+        to: range.to,
+        rows: rows.length,
+        ...(filters.shiftId && { shiftId: filters.shiftId }),
+        ...(filters.attendance && { attendance: filters.attendance }),
+      },
+    });
     return { filename: `asistencia_${range.from}_${range.to}.csv`, content };
   }
 }

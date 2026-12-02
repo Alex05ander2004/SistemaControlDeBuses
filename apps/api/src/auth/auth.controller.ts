@@ -75,7 +75,7 @@ export class AuthController {
       httpOnly: true,
       secure: this.config.get('NODE_ENV', { infer: true }) === 'production',
       sameSite: 'lax',
-      path: '/auth',
+      path: this.config.get('AUTH_COOKIE_PATH', { infer: true }),
     };
   }
 }

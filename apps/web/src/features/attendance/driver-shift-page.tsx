@@ -160,7 +160,7 @@ export function DriverShiftPage() {
           <Input
             type="search"
             aria-label="Buscar pasajeros"
-            placeholder="Buscar por nombre o DNI"
+            placeholder="Buscar por nombre o últimos 3 del DNI"
             className="h-11 pl-10"
             value={search}
             onChange={(event) => setSearch(event.target.value)}

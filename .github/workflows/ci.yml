@@ -12,10 +12,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 22.12
           cache: npm
-      - run: npm install
+      - run: npm ci
       - run: npm run format:check
       - run: npm run lint
       - run: npm run build
+        env:
+          # Valor de relleno: en el despliegue se pone la dirección pública de la API.
+          VITE_API_URL: http://localhost:3001
       - run: npm test

@@ -10,7 +10,11 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   const config = app.get<ConfigService<Env, true>>(ConfigService);
 
-  configureApp(app, config.get('WEB_ORIGIN', { infer: true }));
+  configureApp(
+    app,
+    config.get('WEB_ORIGIN', { infer: true }),
+    config.get('TRUST_PROXY_HOPS', { infer: true }),
+  );
   app.enableShutdownHooks();
 
   const port = config.get('API_PORT', { infer: true });

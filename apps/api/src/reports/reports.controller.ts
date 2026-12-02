@@ -39,9 +39,10 @@ export class ReportsController {
   @Get('attendance.csv')
   async attendanceCsv(
     @Query() query: AttendanceFilters,
+    @CurrentUser() actor: AuthenticatedUser,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const { filename, content } = await this.reports.attendanceCsv(query);
+    const { filename, content } = await this.reports.attendanceCsv(query, actor.id);
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     // Datos personales: que ningún intermediario los guarde.

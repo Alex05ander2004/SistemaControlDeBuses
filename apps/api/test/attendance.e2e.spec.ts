@@ -250,7 +250,12 @@ describe('Asistencia (e2e)', () => {
       const marked = res.body.passengers.find(
         (p: { workerId: string }) => p.workerId === shift.workers[0].id,
       );
-      expect(marked).toMatchObject({ attendance: 'PRESENT', dni: shift.workers[0].dni });
+      // El conductor solo recibe los últimos 3 dígitos del DNI.
+      const { dni } = shift.workers[0];
+      expect(marked).toMatchObject({
+        attendance: 'PRESENT',
+        dni: '•'.repeat(dni.length - 3) + dni.slice(-3),
+      });
       expect(typeof marked.markedAt).toBe('string');
       expect(JSON.stringify(res.body)).not.toMatch(/passwordHash|argon2|email/);
     });

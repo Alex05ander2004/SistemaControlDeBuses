@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import * as argon2 from 'argon2';
 import { ConfigService } from '@nestjs/config';
+import { weakPasswordReason } from '../common/password-policy';
 import { AuditService } from '../common/audit.service';
 import { LOCKS, withLocks, type Tx } from '../common/locks';
 import { upcomingShifts } from '../common/upcoming';
@@ -84,6 +85,11 @@ function parseBirthDate(value: string): Date {
   return date;
 }
 
+function assertStrongPassword(password: string, username: string) {
+  const reason = weakPasswordReason(password, username);
+  if (reason) throw new BadRequestException(reason);
+}
+
 @Injectable()
 export class UsersService {
   constructor(
@@ -149,6 +155,7 @@ export class UsersService {
     const birthDate = parseBirthDate(dto.birthDate);
     const username = dto.username.toLowerCase();
     const email = dto.email.toLowerCase();
+    assertStrongPassword(dto.password, username);
     await this.assertUnique({ username, email, dni: dto.dni });
 
     const user = await this.prisma.user.create({
@@ -191,6 +198,9 @@ export class UsersService {
 
     const username = dto.username?.toLowerCase();
     const email = dto.email?.toLowerCase();
+    if (dto.password !== undefined) {
+      assertStrongPassword(dto.password, username ?? current.username);
+    }
     await this.assertUnique({ username, email, dni: dto.dni }, id);
 
     const data: Prisma.UserUpdateInput = {

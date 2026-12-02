@@ -11,6 +11,8 @@ npm test --workspace @airova/web
 npm run build --workspace @airova/web
 ```
 
+Para construir hace falta `VITE_API_URL` (dirección pública de la API). En local, en PowerShell: `$env:VITE_API_URL='http://localhost:3001'`. Ver [Despliegue](../../docs/despliegue.md).
+
 ## Sesión
 
 La web usa la API real (ver la puesta en marcha en el README de la raíz) y debe abrirse en `http://localhost:5173`: la API solo acepta ese origen. El token de acceso vive en memoria y la sesión se renueva con una cookie `httpOnly`. La caché de datos se vacía al entrar, al salir, al expirar y si otra pestaña cambia de cuenta.

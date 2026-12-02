@@ -20,6 +20,10 @@ El legado no autenticaba la API; la protección de rutas existía solo en el cli
 - En cada petición autenticada el guard lee rol y estado desde la BD (el rol del token no se usa): degradar o desactivar a un usuario tiene efecto inmediato. Cuesta una consulta por clave primaria.
 - Nadie puede cambiar su propio rol ni el estado de su cuenta, y los cambios de rol o estado se hacen bajo candado para que siempre quede al menos un administrador activo.
 
+- Además del límite por IP, cada cuenta admite 10 intentos cada 15 minutos (en memoria).
+- `NODE_ENV` es obligatorio; en producción la cookie es `Secure` y su ruta se ajusta con `AUTH_COOKIE_PATH` (ver [despliegue](../despliegue.md)).
+- El token de acceso dura entre 1 minuto y 1 hora; los refresh tokens caducados se borran cada 6 horas.
+
 ## Consecuencias
 
 - Nunca se serializa `password_hash` (DTOs de salida explícitos).

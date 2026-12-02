@@ -7,7 +7,7 @@ API REST de AIROVA: NestJS 11 + Prisma 7 + PostgreSQL 16.
 | Método | Ruta                                          | Acceso         | Descripción                                                                                                                                                         |
 | ------ | --------------------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | GET    | `/health`                                     | público        | Estado de la API y de la base de datos                                                                                                                              |
-| POST   | `/auth/login`                                 | público        | Usuario/correo + contraseña. Límite: 5 por minuto                                                                                                                   |
+| POST   | `/auth/login`                                 | público        | Usuario/correo + contraseña. Límite: 5 por minuto e IP y 10 cada 15 min por cuenta                                                                                  |
 | POST   | `/auth/refresh`                               | cookie         | Rota el refresh token y emite un access token nuevo                                                                                                                 |
 | POST   | `/auth/logout`                                | cookie         | Revoca el refresh token                                                                                                                                             |
 | GET    | `/auth/me`                                    | autenticado    | Usuario de la sesión                                                                                                                                                |
@@ -77,6 +77,8 @@ npm test --workspace @airova/api
 - Un conductor con turnos desde hoy, o un colaborador con viajes pendientes desde hoy, no puede cambiar de rol ni desactivarse (409).
 - Nadie puede cambiar su propio rol ni el estado de su cuenta, y siempre debe quedar al menos un administrador activo (comprobado bajo candado, también con peticiones simultáneas).
 - Rol y estado se leen de la base en cada petición: degradar o desactivar tiene efecto inmediato, sin esperar a que caduque el token.
+- Contraseñas de al menos 10 caracteres; se rechazan las comunes y las que contienen el usuario (solo al crearlas o cambiarlas).
+- Se auditan los accesos: `LOGIN_SUCCEEDED`, `LOGIN_FAILED`, `LOGIN_BLOCKED` y `REFRESH_REUSE_DETECTED`. Nunca se guarda lo escrito como usuario o contraseña. El bloqueo por cuenta puede usarlo un tercero para impedir el acceso 15 minutos: se acepta a cambio de frenar la fuerza bruta.
 - Cambiar la contraseña o desactivar a un usuario revoca sus refresh tokens.
 - Crear y editar deja un registro en `audit_logs` (solo nombres de campos, nunca contraseñas).
 - Pendiente: foto de perfil (`photoUrl` existe en el modelo, falta el almacenamiento de archivos).
@@ -103,7 +105,7 @@ npm test --workspace @airova/api
 - **Quién marca:** el conductor, solo en sus turnos (en los ajenos recibe 404, sin revelar que existen), y el administrador, que puede corregir en cualquier turno activo. El colaborador no marca: solo consulta lo suyo.
 - **Cuándo:** el conductor marca el día del turno y el siguiente (`DRIVER_GRACE_DAYS`); antes o después recibe 409 y la corrección la hace un administrador. El conductor no puede cambiar una marca puesta por un administrador (si este la deshace, vuelve a poder marcar). "Hoy" se calcula con la zona horaria `APP_TIMEZONE` (por defecto `America/Lima`), porque las fechas de los horarios no llevan zona. En un turno inactivo no se registra asistencia.
 - **Deshacer:** `PENDING` limpia la marca y quién la hizo. Cada marca guarda `markedAt` y `markedBy` y queda en `audit_logs` (`ATTENDANCE_MARKED`).
-- **Privacidad:** el colaborador nunca recibe la lista de los demás pasajeros ni sus datos.
+- **Privacidad:** el colaborador nunca recibe la lista de los demás pasajeros ni sus datos; el conductor recibe solo los últimos 3 dígitos del DNI.
 - Una vez marcada la asistencia, el pasajero ya no se puede quitar del turno.
 
 ## Reglas de Reportes
@@ -112,10 +114,12 @@ npm test --workspace @airova/api
 - **Reporte de asistencia:** cuenta solo turnos **activos** dentro del rango. Sin fechas usa los últimos 30 días hasta hoy (según `APP_TIMEZONE`) y devuelve en `from` y `to` las fechas usadas; el rango máximo es de 366 días. El `summary` cubre todo el rango sin el filtro `attendance`, de modo que las tarjetas no cambian al filtrar la tabla. La **tasa de asistencia** es `asistió / (asistió + faltó)` con un decimal, o `null` si todavía no hay marcas.
 - **CSV:** UTF-8 con BOM (Excel respeta las tildes), separador coma y saltos CRLF. Las columnas son Fecha, Salida, Llegada, Ruta, Bus, Conductor, Colaborador, DNI, Asistencia, Marcado (hora en la zona de la app) y Marcado por. Las celdas que empiezan con `=`, `+`, `-` o `@` se prefijan con `'` para que un nombre malicioso no se ejecute como fórmula en Excel. Máximo 50 000 filas por exportación. Viaja con `Cache-Control: no-store` por contener datos personales.
 - **Descarga desde el navegador:** requiere el token, así que la web la hace con `fetch` y un Blob. La API expone `Content-Disposition` por CORS para que el navegador pueda leer el nombre del archivo.
-- Todo queda en `audit_logs` (`REPORT_*`).
+- Todo queda en `audit_logs` (`REPORT_*`), incluida cada exportación CSV (`REPORT_EXPORTED`, con rango y número de filas).
 
 ## Deuda conocida
 
+- La auditoría se escribe después de la transacción: si fallara, el cambio quedaría hecho sin registro.
+- El límite de intentos por cuenta vive en memoria (una sola instancia).
 - Los índices únicos sin distinguir mayúsculas (rutas, placas, DNI) viven solo en SQL (Prisma no representa índices sobre expresiones): no borrarlos al generar migraciones nuevas.
 - Las listas "Mis turnos" del conductor y del colaborador piden hasta 50 turnos (sin paginación en pantalla todavía).
 - Los selectores del formulario de turnos cargan hasta 100 opciones por lista (límite de paginación de la API); con más datos habrá que usar un selector con búsqueda.

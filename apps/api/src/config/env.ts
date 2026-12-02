@@ -6,6 +6,10 @@ export interface Env {
   JWT_ACCESS_SECRET: string;
   JWT_ACCESS_TTL_SECONDS: number;
   REFRESH_TTL_DAYS: number;
+  /** Proxys de confianza delante de la API; 0 = ninguno. Define la IP que ve el límite. */
+  TRUST_PROXY_HOPS: number;
+  /** Ruta de la cookie de sesión; cambia si un proxy publica la API bajo un prefijo. */
+  AUTH_COOKIE_PATH: string;
   /** Zona horaria IANA con la que se decide qué es "hoy" (las fechas de los horarios no llevan zona). */
   APP_TIMEZONE: string;
 }
@@ -34,7 +38,8 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     throw new Error('JWT_ACCESS_SECRET debe tener al menos 32 caracteres');
   }
 
-  const nodeEnv = get('NODE_ENV') ?? 'development';
+  // Obligatorio: suponer "development" dejaría la cookie de sesión sin Secure en producción.
+  const nodeEnv = required('NODE_ENV');
   if (!['development', 'test', 'production'].includes(nodeEnv)) {
     throw new Error(`NODE_ENV inválido: ${nodeEnv}`);
   }
@@ -49,6 +54,26 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     throw new Error('REFRESH_TTL_DAYS debe ser un entero positivo');
   }
 
+  const accessTtl = parseDurationSeconds(get('JWT_ACCESS_TTL') ?? '15m');
+  if (accessTtl < 60 || accessTtl > 3600) {
+    throw new Error('JWT_ACCESS_TTL debe estar entre 1 minuto y 1 hora');
+  }
+
+  const proxyHops = Number(get('TRUST_PROXY_HOPS') ?? 0);
+  if (!Number.isInteger(proxyHops) || proxyHops < 0 || proxyHops > 5) {
+    throw new Error('TRUST_PROXY_HOPS debe ser un entero entre 0 y 5');
+  }
+
+  const cookiePath = get('AUTH_COOKIE_PATH') ?? '/auth';
+  if (!/^\/[A-Za-z0-9/_-]*$/.test(cookiePath)) {
+    throw new Error('AUTH_COOKIE_PATH debe ser una ruta que empiece por /');
+  }
+
+  const webOrigin =
+    nodeEnv === 'production'
+      ? required('WEB_ORIGIN')
+      : (get('WEB_ORIGIN') ?? 'http://localhost:5173');
+
   const timeZone = get('APP_TIMEZONE') ?? 'America/Lima';
   try {
     new Intl.DateTimeFormat('en', { timeZone });
@@ -60,9 +85,11 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     NODE_ENV: nodeEnv as Env['NODE_ENV'],
     DATABASE_URL: required('DATABASE_URL'),
     API_PORT: port,
-    WEB_ORIGIN: get('WEB_ORIGIN') ?? 'http://localhost:5173',
+    WEB_ORIGIN: webOrigin,
     JWT_ACCESS_SECRET: secret,
-    JWT_ACCESS_TTL_SECONDS: parseDurationSeconds(get('JWT_ACCESS_TTL') ?? '15m'),
+    JWT_ACCESS_TTL_SECONDS: accessTtl,
+    TRUST_PROXY_HOPS: proxyHops,
+    AUTH_COOKIE_PATH: cookiePath,
     REFRESH_TTL_DAYS: refreshDays,
     APP_TIMEZONE: timeZone,
   };

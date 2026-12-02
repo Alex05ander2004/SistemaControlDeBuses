@@ -2,6 +2,7 @@ import path from 'node:path';
 import { PrismaPg } from '@prisma/adapter-pg';
 import * as argon2 from 'argon2';
 import { config } from 'dotenv';
+import { dateOnly, todayIn } from '../src/common/dates';
 import { PrismaClient } from '../src/generated/prisma/client';
 
 config({ path: path.resolve(__dirname, '../../../.env') });
@@ -17,6 +18,19 @@ async function main() {
     throw new Error(
       `SEED_ADMIN_PASSWORD es obligatoria (mínimo ${MIN_PASSWORD_LENGTH} caracteres)`,
     );
+  }
+
+  const withSamples = process.env.SEED_SAMPLE_DATA === 'true';
+  const samplePassword = process.env.SEED_SAMPLE_PASSWORD ?? '';
+  if (withSamples) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('SEED_SAMPLE_DATA no se permite en producción');
+    }
+    if (samplePassword.length < MIN_PASSWORD_LENGTH || samplePassword === password) {
+      throw new Error(
+        `SEED_SAMPLE_PASSWORD es obligatoria con datos de ejemplo (mínimo ${MIN_PASSWORD_LENGTH} caracteres, distinta de la del administrador)`,
+      );
+    }
   }
 
   const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
@@ -39,13 +53,14 @@ async function main() {
     });
     console.log(`Administrador listo: ${admin.username}`);
 
-    if (process.env.SEED_SAMPLE_DATA !== 'true') return;
+    if (!withSamples) return;
+    const sampleHash = await argon2.hash(samplePassword);
 
     const driver = await upsertUser({
       fullName: 'Mario Silva',
       username: 'conductor',
       email: 'conductor@airova.local',
-      passwordHash,
+      passwordHash: sampleHash,
       dni: '10000001',
       birthDate: new Date('1985-05-12'),
       sex: 'MALE',
@@ -56,7 +71,7 @@ async function main() {
       fullName: 'Elena Paredes',
       username: 'colaborador',
       email: 'colaborador@airova.local',
-      passwordHash,
+      passwordHash: sampleHash,
       dni: '10000002',
       birthDate: new Date('1995-09-03'),
       sex: 'FEMALE',
@@ -86,15 +101,17 @@ async function main() {
       (await prisma.route.create({
         data: { origin: 'Los Olivos', destination: 'Planta Central' },
       }));
-    const schedule =
-      (await prisma.schedule.findFirst({ where: { date: new Date('2026-11-02') } })) ??
-      (await prisma.schedule.create({
-        data: {
-          date: new Date('2026-11-02'),
-          departureTime: new Date('1970-01-01T06:30:00Z'),
-          arrivalTime: new Date('1970-01-01T07:30:00Z'),
-        },
-      }));
+    // El turno de ejemplo es para hoy, de modo que el conductor pueda marcar asistencia.
+    const times = {
+      date: dateOnly(todayIn(process.env.APP_TIMEZONE || 'America/Lima')),
+      departureTime: new Date('1970-01-01T06:30:00Z'),
+      arrivalTime: new Date('1970-01-01T07:30:00Z'),
+    };
+    const schedule = await prisma.schedule.upsert({
+      where: { date_departureTime_arrivalTime: times },
+      update: {},
+      create: times,
+    });
 
     const shift =
       (await prisma.shift.findFirst({

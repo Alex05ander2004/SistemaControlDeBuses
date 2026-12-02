@@ -3,7 +3,11 @@ import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 
 /** Configuración compartida entre main.ts y los tests e2e. */
-export function configureApp(app: INestApplication, webOrigin: string) {
+export function configureApp(app: INestApplication, webOrigin: string, trustProxyHops = 0) {
+  // Detrás de un proxy, sin esto todos los clientes comparten la IP y por tanto el límite.
+  if (trustProxyHops > 0) {
+    app.getHttpAdapter().getInstance().set('trust proxy', trustProxyHops);
+  }
   app.use(helmet());
   app.use(cookieParser());
   app.enableCors({

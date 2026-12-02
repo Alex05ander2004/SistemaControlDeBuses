@@ -1,12 +1,14 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { HttpException, HttpStatus, Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import * as argon2 from 'argon2';
 import { createHash, randomBytes } from 'node:crypto';
+import { AuditService } from '../common/audit.service';
 import type { Env } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
 import { toUserDto, UserDto, UsersService } from '../users/users.service';
 import type { Prisma, User } from '../generated/prisma/client';
+import { LoginAttempts } from './login-attempts';
 
 export interface SessionResult {
   accessToken: string;
@@ -36,17 +38,34 @@ export class AuthService {
     private readonly users: UsersService,
     private readonly jwt: JwtService,
     private readonly config: ConfigService<Env, true>,
+    private readonly audit: AuditService,
+    private readonly attempts: LoginAttempts,
   ) {}
 
   async login(login: string, password: string): Promise<SessionResult> {
     const user = await this.users.findByLogin(login.trim());
+    // Se limita igual exista o no la cuenta, para no revelar cuáles existen.
+    const key = user ? `id:${user.id}` : `login:${login.trim().toLowerCase()}`;
+    const attempt = this.attempts.consume(key);
+    if (attempt !== 'allowed') {
+      if (attempt === 'just-blocked') await this.recordAccess('LOGIN_BLOCKED', user?.id);
+      throw new HttpException(
+        'Demasiados intentos para esta cuenta. Espera unos minutos',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
     const hash = user?.passwordHash ?? (await this.getDummyHash());
     const valid = await argon2.verify(hash, password).catch(() => false);
 
     if (!user || !valid || user.status !== 'ACTIVE') {
+      // No se guarda lo escrito como usuario: a veces es la contraseña.
+      await this.recordAccess('LOGIN_FAILED', user?.id);
       throw new UnauthorizedException(INVALID_CREDENTIALS);
     }
-    return this.issueSession(user);
+    this.attempts.reset(key);
+    const session = await this.issueSession(user);
+    await this.recordAccess('LOGIN_SUCCEEDED', user.id);
+    return session;
   }
 
   /** Rota el refresh token: el usado queda revocado y se emite uno nuevo. */
@@ -67,6 +86,7 @@ export class AuthService {
       }
       // Reutilizar un token ya canjeado indica un posible robo: se cierran todas las sesiones.
       await this.revokeAllForUser(record.userId);
+      await this.recordAccess('REFRESH_REUSE_DETECTED', record.userId);
       throw new UnauthorizedException(INVALID_SESSION);
     }
     if (record.expiresAt <= new Date() || record.user.status !== 'ACTIVE') {
@@ -98,6 +118,15 @@ export class AuthService {
     const user = await this.users.findById(userId);
     if (!user || user.status !== 'ACTIVE') throw new UnauthorizedException(INVALID_SESSION);
     return toUserDto(user);
+  }
+
+  private recordAccess(action: string, userId?: string) {
+    return this.audit.record({
+      userId: userId ?? null,
+      action,
+      entity: 'User',
+      entityId: userId,
+    });
   }
 
   private revokeAllForUser(userId: string) {
