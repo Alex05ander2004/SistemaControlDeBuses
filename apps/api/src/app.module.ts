@@ -5,6 +5,7 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AttendanceModule } from './attendance/attendance.module';
 import { AuthModule } from './auth/auth.module';
 import { BusesModule } from './buses/buses.module';
+import { DashboardModule } from './dashboard/dashboard.module';
 import { AuditModule } from './common/audit.service';
 import { PrismaExceptionFilter } from './common/prisma-exception.filter';
 import { JwtAuthGuard, RolesGuard } from './auth/guards';
@@ -40,6 +41,7 @@ import { UsersModule } from './users/users.module';
     ShiftsModule,
     AttendanceModule,
     ReportsModule,
+    DashboardModule,
   ],
   controllers: [HealthController],
   providers: [

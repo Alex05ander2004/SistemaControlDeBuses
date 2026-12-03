@@ -34,9 +34,9 @@ Migración aplicada, endpoints con validación y guards por rol, UI con estados 
 
 ## Avance de la Fase 4
 
-| Tarea                                              | Estado    |
-| -------------------------------------------------- | --------- |
-| Revisión de seguridad y código, y sus correcciones | Hecho     |
-| Pruebas de extremo a extremo (Playwright)          | Hecho     |
-| Barra inferior en móvil para el conductor          | Pendiente |
-| Dashboard con datos reales                         | Pendiente |
+| Tarea                                              | Estado |
+| -------------------------------------------------- | ------ |
+| Revisión de seguridad y código, y sus correcciones | Hecho  |
+| Pruebas de extremo a extremo (Playwright)          | Hecho  |
+| Barra inferior en móvil para el conductor          | Hecho  |
+| Dashboard con datos reales                         | Hecho  |

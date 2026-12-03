@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { RouterProvider, createMemoryRouter } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { routes } from '@/router';
 import { AuthProvider } from './auth-provider';
 
@@ -19,6 +19,13 @@ function renderApp(initialPath: string) {
 }
 
 describe('login', () => {
+  // La sesión es simulada, pero el dashboard pide datos: se responden aquí, sin red.
+  beforeEach(() => vi.stubGlobal('fetch', () => new Promise<Response>(() => {})));
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
   it('redirige a /login cuando no hay sesión', async () => {
     const router = renderApp('/usuarios');
     expect(await screen.findByRole('heading', { name: 'Bienvenido de nuevo' })).toBeInTheDocument();

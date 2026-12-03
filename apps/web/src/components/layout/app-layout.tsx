@@ -19,6 +19,8 @@ export function AppLayout() {
   if (!user) return null;
 
   const items = NAV_ITEMS.filter((item) => item.roles.includes(user.role));
+  // El conductor trabaja desde el teléfono: sus secciones van abajo, al alcance del pulgar.
+  const bottomBar = user.role === 'DRIVER';
 
   async function handleLogout() {
     await logout();
@@ -84,15 +86,17 @@ export function AppLayout() {
 
       <div className="flex min-w-0 flex-col">
         <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b bg-card/90 px-4 backdrop-blur lg:px-8">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="lg:hidden"
-            aria-label="Abrir menú"
-            onClick={() => setOpenPath(location.pathname)}
-          >
-            <Menu className="size-5" />
-          </Button>
+          {!bottomBar && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="lg:hidden"
+              aria-label="Abrir menú"
+              onClick={() => setOpenPath(location.pathname)}
+            >
+              <Menu className="size-5" />
+            </Button>
+          )}
           <div className="ml-auto flex items-center gap-4">
             <div className="text-right leading-tight">
               <p className="text-sm font-semibold">{user.fullName}</p>
@@ -104,10 +108,33 @@ export function AppLayout() {
             </Button>
           </div>
         </header>
-        <main className="flex-1 p-4 lg:p-8">
+        <main className={cn('flex-1 p-4 lg:p-8', bottomBar && 'pb-24 lg:pb-8')}>
           {/* La clave remonta la página si cambia la cuenta: sin estado ni datos de la anterior. */}
           <Outlet key={user.id} />
         </main>
+        {bottomBar && (
+          <nav
+            aria-label="Navegación inferior"
+            className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-card pb-[env(safe-area-inset-bottom)] lg:hidden"
+          >
+            {items.map(({ to, label, icon: Icon, end }) => (
+              <NavLink
+                key={to}
+                to={to}
+                end={end}
+                className={({ isActive }) =>
+                  cn(
+                    'flex h-16 flex-1 flex-col items-center justify-center gap-1 text-xs font-medium',
+                    isActive ? 'text-primary' : 'text-muted-foreground',
+                  )
+                }
+              >
+                <Icon className="size-6" aria-hidden />
+                {label}
+              </NavLink>
+            ))}
+          </nav>
+        )}
       </div>
     </div>
   );
