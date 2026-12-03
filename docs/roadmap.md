@@ -1,15 +1,17 @@
 # Roadmap
 
-| Fase | Contenido                                                                                                 | Estado   |
-| ---- | --------------------------------------------------------------------------------------------------------- | -------- |
-| 0    | Fundamentos: monorepo, convenciones, Docker, CI, ADR, docs                                                | Hecha    |
-| 1    | Diseño: requisitos, modelo ER, sistema de diseño (Stitch), scaffold de `web`                              | Hecha    |
-| 2    | Backend base: scaffold NestJS, Prisma, migraciones, seed, auth + RBAC                                     | Hecha    |
-| 3    | Módulos (vertical API + UI + tests): Usuarios → Buses → Rutas → Horarios → Turnos → Asistencia → Reportes | Hecha    |
-| 4    | Calidad: revisión de código, auditoría de seguridad, E2E, accesibilidad                                   | Hecha    |
-| 5    | Despliegue y documentación final                                                                          | En curso |
+| Fase | Contenido                                                                                                 | Estado |
+| ---- | --------------------------------------------------------------------------------------------------------- | ------ |
+| 0    | Fundamentos: monorepo, convenciones, Docker, CI, ADR, docs                                                | Hecha  |
+| 1    | Diseño: requisitos, modelo ER, sistema de diseño (Stitch), scaffold de `web`                              | Hecha  |
+| 2    | Backend base: scaffold NestJS, Prisma, migraciones, seed, auth + RBAC                                     | Hecha  |
+| 3    | Módulos (vertical API + UI + tests): Usuarios → Buses → Rutas → Horarios → Turnos → Asistencia → Reportes | Hecha  |
+| 4    | Calidad: revisión de código, auditoría de seguridad, E2E, accesibilidad                                   | Hecha  |
+| 5    | Despliegue y documentación final                                                                          | Hecha  |
 
 ## Extras previstos (tras el MVP)
+
+Los de métricas, CSV, auditoría y choques de horario ya están incluidos; falta exportar a PDF.
 
 - Dashboard con métricas
 - Reportes exportables (PDF/CSV)
@@ -46,9 +48,9 @@ La auditoría automática y las pruebas de teclado están en `apps/e2e/tests/acc
 
 ## Avance de la Fase 5
 
-| Tarea                                                   | Estado    |
-| ------------------------------------------------------- | --------- |
-| Publicación en Render y Neon (comprobada el 2026-12-02) | Hecho     |
-| Ajuste de `TRUST_PROXY_HOPS` (paso 6 de la guía)        | Pendiente |
-| Copias de seguridad de la base                          | Hecho     |
-| Documentación final                                     | Pendiente |
+| Tarea                                                   | Estado   |
+| ------------------------------------------------------- | -------- |
+| Publicación en Render y Neon (comprobada el 2026-12-02) | Hecho    |
+| Ajuste de `TRUST_PROXY_HOPS` (paso 6 de la guía)        | Opcional |
+| Copias de seguridad de la base                          | Hecho    |
+| Documentación final                                     | Hecho    |

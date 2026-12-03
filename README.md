@@ -2,7 +2,11 @@
 
 Plataforma web para administrar buses, rutas, horarios y turnos, y registrar la asistencia de los trabajadores transportados. Reescritura completa de un proyecto académico, con arquitectura por capas, base de datos versionada y control de acceso por roles.
 
-> Estado: Fases 0 a 4 completas (módulos, seguridad, pruebas de extremo a extremo y accesibilidad). Publicado en <https://airova-buses-web.onrender.com> con el plan gratuito: la primera visita puede tardar cerca de un minuto. Ver [Roadmap](docs/roadmap.md) y [Despliegue](docs/despliegue.md).
+> Estado: completo (Fases 0 a 5: módulos, seguridad, pruebas, accesibilidad y despliegue). Publicado en <https://airova-buses-web.onrender.com> con el plan gratuito: la primera visita puede tardar cerca de un minuto. Ver [Roadmap](docs/roadmap.md) y [Despliegue](docs/despliegue.md).
+
+![Dashboard del administrador](docs/screenshots/dashboard.png)
+
+_Las capturas usan datos ficticios._
 
 ## Funciones
 
@@ -12,6 +16,18 @@ Plataforma web para administrar buses, rutas, horarios y turnos, y registrar la 
 | DRIVER | Ver sus turnos y marcar la asistencia de los pasajeros                                                                        |
 | WORKER | Ver sus turnos y el estado de su asistencia                                                                                   |
 
+El recorrido de cada rol está en la [guía de uso](docs/guia-de-uso.md).
+
+## Estructura
+
+| Carpeta    | Contenido                                       |
+| ---------- | ----------------------------------------------- |
+| `apps/api` | API REST (NestJS, Prisma)                       |
+| `apps/web` | Aplicación web (React)                          |
+| `apps/e2e` | Pruebas de extremo a extremo y accesibilidad    |
+| `scripts`  | Operación: comprobar el despliegue y las copias |
+| `docs`     | Requisitos, decisiones, guías                   |
+
 ## Stack
 
 React + Vite + TypeScript · NestJS · Prisma · PostgreSQL 16 · JWT · Docker Compose · GitHub Actions
@@ -19,7 +35,7 @@ React + Vite + TypeScript · NestJS · Prisma · PostgreSQL 16 · JWT · Docker 
 ## Requisitos
 
 - Node.js 22.12 o superior (ver `.nvmrc`)
-- Docker Desktop (para PostgreSQL local)
+- Docker Desktop o un PostgreSQL propio (para la base local)
 
 ## Puesta en marcha
 
@@ -71,8 +87,18 @@ npm run test:e2e
 
 Construyen la API y la web, las levantan en los puertos 3101 y 5174 sobre una base embebida que se descarta al terminar, y las recorren con el Edge instalado (en CI, Chrome). No tocan la base de desarrollo ni necesitan Docker. Con otro navegador: `E2E_BROWSER_CHANNEL=chrome`.
 
+## Producción
+
+Web y API en Render, base de datos en Neon. Todo en la [guía de despliegue](docs/despliegue.md):
+
+```sh
+node scripts/verify-deploy.mjs https://airova-buses-web.onrender.com   # comprobar el sitio
+node scripts/db-backup.mjs                                             # copia de seguridad verificada
+```
+
 ## Documentación
 
+- [Guía de uso](docs/guia-de-uso.md)
 - [API: endpoints y reglas de negocio](apps/api/README.md)
 - [Web](apps/web/README.md)
 - [Despliegue](docs/despliegue.md)
