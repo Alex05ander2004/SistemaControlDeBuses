@@ -59,7 +59,27 @@ La API también es accesible directamente en su propia dirección, con menos pro
 
 ## Copias de seguridad
 
-Antes de guardar datos reales, programar copias con `pg_dump` desde la cadena de Neon y probar que se pueden restaurar.
+Hace falta tener instaladas las herramientas de PostgreSQL (`pg_dump`, `psql`, `initdb`), de una versión igual o superior a la de Neon. En Windows se buscan en `C:\Program Files\PostgreSQL`; en otro sitio, indicar la carpeta con `PG_BIN`.
+
+```powershell
+node scripts/db-backup.mjs
+```
+
+Pide la cadena de Neon (sin _connection pooling_) sin mostrarla, guarda `airova-<fecha UTC>.dump` en la carpeta `airova-backups` del usuario (otra con `BACKUP_DIR`) y **la comprueba**: la restaura en un PostgreSQL temporal, cuenta las filas y lo borra. No usa ni modifica el servicio de PostgreSQL del equipo.
+
+- `node scripts/db-backup.mjs verify "<archivo>"` vuelve a comprobar una copia ya hecha.
+- Las copias son manuales: hacer una antes de cada cambio importante y con la frecuencia con la que se acepte perder datos.
+- El archivo contiene datos personales y hashes de contraseñas, **sin cifrar**: no subirlo al repositorio y guardar una segunda copia en un lugar privado.
+
+### Restaurar
+
+Crear en Neon una base **nueva y vacía**, y ejecutar con su cadena:
+
+```powershell
+node scripts/db-backup.mjs restore "C:\ruta\a\airova-fecha.dump"
+```
+
+El script se niega a escribir sobre una base que ya tenga tablas y restaura en una sola transacción. Después, cambiar `DATABASE_URL` en Render por la de la base restaurada y ejecutar `verify-deploy.mjs`.
 
 ## Otros proveedores: web y API bajo el mismo sitio
 
@@ -102,6 +122,6 @@ El resultado está en `apps/web/dist`. El servidor debe devolver `index.html` pa
 
 ## Antes de abrir al público
 
-- Copias de seguridad de la base de datos.
+- Copias de seguridad de la base de datos (ver arriba).
 - HTTPS en la web y en la API.
 - No publicar el puerto de PostgreSQL.

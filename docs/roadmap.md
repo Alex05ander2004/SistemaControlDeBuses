@@ -50,5 +50,5 @@ La auditoría automática y las pruebas de teclado están en `apps/e2e/tests/acc
 | ------------------------------------------------------- | --------- |
 | Publicación en Render y Neon (comprobada el 2026-12-02) | Hecho     |
 | Ajuste de `TRUST_PROXY_HOPS` (paso 6 de la guía)        | Pendiente |
-| Copias de seguridad de la base                          | Pendiente |
+| Copias de seguridad de la base                          | Hecho     |
 | Documentación final                                     | Pendiente |
