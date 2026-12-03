@@ -30,17 +30,13 @@ Hacer `git push` a `main` y esperar a que el CI de GitHub termine en verde: Rend
 
 ### 4. Crear el administrador (una sola vez)
 
-Desde el equipo de desarrollo, en PowerShell y en la raíz del repositorio. La contraseña debe ser nueva, de 12 caracteres o más; el nombre de usuario sale de `SEED_ADMIN_USERNAME` del `.env` local (o `admin`). Lo que se escribe queda visible en la pantalla.
+Cuando Render haya terminado de construir la API (las tablas ya existen), desde el equipo de desarrollo y en la raíz del repositorio:
 
 ```powershell
-$env:DATABASE_URL = Read-Host 'Cadena de conexion de Neon'
-$env:SEED_ADMIN_PASSWORD = Read-Host 'Contrasena nueva del administrador'
-$env:SEED_SAMPLE_DATA = 'false'
-npm run db:seed --workspace @airova/api
-Remove-Item Env:DATABASE_URL, Env:SEED_ADMIN_PASSWORD, Env:SEED_SAMPLE_DATA
+node scripts/seed-production.mjs
 ```
 
-Las variables definidas así tienen prioridad sobre el `.env` local. Ejecutar la última línea aunque el comando falle: si no, esa terminal sigue apuntando a producción.
+Pregunta la cadena de Neon y la contraseña nueva del administrador. **No escribirlas en el comando:** se pegan cuando las pide y no se muestran. La contraseña necesita 12 caracteres o más y no puede contener «admin» ni «airova». El nombre de usuario sale de `SEED_ADMIN_USERNAME` del `.env` local (o `admin`).
 
 ### 5. Comprobar
 
