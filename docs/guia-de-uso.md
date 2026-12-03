@@ -10,6 +10,10 @@ No hay registro público ni recuperación de contraseña: las cuentas las crea e
 
 En la versión publicada con el plan gratuito, la primera visita después de un rato sin uso puede tardar cerca de un minuto.
 
+## Cuentas de prueba
+
+Con la demostración activada, el login ofrece `demo.admin`, `demo.conductor` y `demo.colaborador`, con la contraseña a la vista. Sirven para recorrer la aplicación sin cambiar nada: solo el conductor puede marcar asistencia. Tienen viajes de la última semana, de hoy y de mañana.
+
 ## Administrador
 
 ### Preparar un viaje

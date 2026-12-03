@@ -52,6 +52,8 @@ model User {
   role         Role
   status       UserStatus @default(ACTIVE)
   photoUrl     String?    @map("photo_url")
+  /// Cuenta de la demostración pública: contraseña conocida y solo lectura.
+  isDemo       Boolean    @default(false) @map("is_demo")
   createdAt    DateTime   @default(now()) @map("created_at")
   updatedAt    DateTime   @updatedAt @map("updated_at")
 

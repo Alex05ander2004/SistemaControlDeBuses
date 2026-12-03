@@ -8,6 +8,10 @@ Plataforma web para administrar buses, rutas, horarios y turnos, y registrar la 
 
 _Las capturas usan datos ficticios._
 
+## Pruébala
+
+En <https://airova-buses-web.onrender.com> el login muestra tres cuentas de prueba (administrador, conductor y colaborador) y se entra con un clic. El administrador de prueba solo puede consultar; el conductor puede además marcar asistencia.
+
 ## Funciones
 
 | Rol    | Puede                                                                                                                         |

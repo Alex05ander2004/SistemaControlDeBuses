@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { pageTitle } from '@/lib/page-title';
 import { useAuth } from './auth-context';
+import { DemoAccounts } from './demo-accounts';
 import { loginErrorMessage } from './login-errors';
 import { HOME_BY_ROLE } from './types';
 
@@ -29,12 +30,20 @@ export function LoginPage() {
   const {
     register,
     handleSubmit,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<LoginValues>({ resolver: zodResolver(loginSchema) });
 
   useEffect(() => {
     document.title = pageTitle('/login');
   }, []);
+
+  // Entra por el mismo camino que el formulario, dejando a la vista las credenciales usadas.
+  function onSelectDemo(values: LoginValues) {
+    setValue('username', values.username);
+    setValue('password', values.password);
+    void handleSubmit(onSubmit)();
+  }
 
   async function onSubmit(values: LoginValues) {
     setFormError(null);
@@ -150,6 +159,8 @@ export function LoginPage() {
               )}
             </Button>
           </form>
+
+          <DemoAccounts disabled={isSubmitting} onSelect={onSelectDemo} />
 
           <p className="text-center text-sm text-muted-foreground">
             ¿Problemas para ingresar? Contacta al administrador del sistema.

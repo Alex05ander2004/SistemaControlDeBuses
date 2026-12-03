@@ -12,6 +12,8 @@ export interface Env {
   AUTH_COOKIE_PATH: string;
   /** Zona horaria IANA con la que se decide qué es "hoy" (las fechas de los horarios no llevan zona). */
   APP_TIMEZONE: string;
+  /** Publica cuentas de prueba de solo lectura y muestra sus credenciales en el login. */
+  DEMO_MODE: boolean;
 }
 
 /** Convierte duraciones tipo "15m", "1h" o "900" a segundos. */
@@ -81,6 +83,11 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     throw new Error(`APP_TIMEZONE no es una zona horaria válida: "${timeZone}"`);
   }
 
+  const demoMode = get('DEMO_MODE') ?? 'false';
+  if (!['true', 'false'].includes(demoMode)) {
+    throw new Error('DEMO_MODE debe ser true o false');
+  }
+
   return {
     NODE_ENV: nodeEnv as Env['NODE_ENV'],
     DATABASE_URL: required('DATABASE_URL'),
@@ -92,5 +99,6 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     AUTH_COOKIE_PATH: cookiePath,
     REFRESH_TTL_DAYS: refreshDays,
     APP_TIMEZONE: timeZone,
+    DEMO_MODE: demoMode === 'true',
   };
 }

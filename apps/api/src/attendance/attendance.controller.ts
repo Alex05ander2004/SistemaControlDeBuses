@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Query } from '@nestjs/common';
-import { CurrentUser, Roles, type AuthenticatedUser } from '../common/decorators';
+import { AllowDemo, CurrentUser, Roles, type AuthenticatedUser } from '../common/decorators';
 import { MarkAttendanceDto, MyShiftsQuery, OverviewQuery } from './attendance.dto';
 import { AttendanceService } from './attendance.service';
 
@@ -25,6 +25,7 @@ export class AttendanceController {
 
   @Patch('shifts/:id/passengers/:workerId/attendance')
   @Roles('ADMIN', 'DRIVER')
+  @AllowDemo('DRIVER')
   mark(
     @CurrentUser() actor: AuthenticatedUser,
     @Param('id', ParseUUIDPipe) id: string,

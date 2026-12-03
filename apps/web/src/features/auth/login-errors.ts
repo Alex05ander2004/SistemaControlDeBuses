@@ -8,5 +8,7 @@ export function loginErrorMessage(error: unknown): string {
     return 'El servidor no pudo procesar el inicio de sesión. Intenta nuevamente.';
   }
   // fetch lanza TypeError cuando no hay conexión o el navegador bloquea la petición (CORS).
-  return 'No se pudo conectar con el servidor. Verifica que la API esté en ejecución y que abras la web desde http://localhost:5173.';
+  return import.meta.env.DEV
+    ? 'No se pudo conectar con el servidor. Verifica que la API esté en ejecución y que abras la web desde http://localhost:5173.'
+    : 'No se pudo conectar con el servidor. Espera un momento e inténtalo de nuevo.';
 }

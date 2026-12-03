@@ -149,6 +149,16 @@ export function AppLayout() {
             </Button>
           </div>
         </header>
+        {user.isDemo && (
+          <p
+            role="note"
+            className="border-b bg-muted px-4 py-2 text-center text-sm text-foreground lg:px-8"
+          >
+            {user.role === 'DRIVER'
+              ? 'Cuenta de prueba: puedes marcar asistencia; el resto es de solo lectura.'
+              : 'Cuenta de prueba de solo lectura: los cambios no se guardan.'}
+          </p>
+        )}
         <main
           ref={mainRef}
           id="contenido"

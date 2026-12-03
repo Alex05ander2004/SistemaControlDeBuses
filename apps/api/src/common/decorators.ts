@@ -11,9 +11,15 @@ export const Public = () => SetMetadata(IS_PUBLIC_KEY, true);
 /** Restringe un endpoint a los roles indicados. */
 export const Roles = (...roles: Role[]) => SetMetadata(ROLES_KEY, roles);
 
+export const DEMO_WRITES_KEY = 'demoWrites';
+
+/** Las cuentas de demostración solo leen; esto permite a ciertos roles usar además un endpoint. */
+export const AllowDemo = (...roles: Role[]) => SetMetadata(DEMO_WRITES_KEY, roles);
+
 export interface AuthenticatedUser {
   id: string;
   role: Role;
+  isDemo: boolean;
 }
 
 export type AuthenticatedRequest = Request & { user: AuthenticatedUser };

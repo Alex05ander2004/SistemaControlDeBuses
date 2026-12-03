@@ -134,3 +134,7 @@ npm test --workspace @airova/api
 ## Tests
 
 `DATABASE_POOL_MAX` (opcional) fija el tamaño del pool de conexiones; los tests lo ponen en 1 porque PGlite solo admite una conexión.
+
+## Demostración pública
+
+Con `DEMO_MODE=true`, `GET /auth/demo` (sin sesión) devuelve las cuentas de prueba. Esas cuentas (`users.is_demo`) reciben 403 en todo lo que no sea lectura, salvo el marcado de asistencia del conductor (`@AllowDemo`). Ver [Despliegue](../../docs/despliegue.md).

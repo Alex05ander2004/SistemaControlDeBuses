@@ -57,6 +57,17 @@ La API limita las peticiones por IP (100 por minuto; el inicio de sesión, 5). C
 
 La API también es accesible directamente en su propia dirección, con menos proxys delante: al subir el valor, quien la llame así podría falsear su IP y saltarse este límite. El bloqueo por cuenta tras varios intentos fallidos sigue funcionando. Ante la duda, dejar `1`.
 
+## Demostración pública
+
+`DEMO_MODE=true` (ya incluido en `render.yaml`) hace que la API:
+
+- Cree las cuentas `demo.admin`, `demo.conductor` y `demo.colaborador`, y muestre sus credenciales en el login.
+- Prepare viajes de ejemplo (buses `DEM-…`) de la última semana, hoy y mañana. Se renuevan al arrancar y al entrar con una cuenta de prueba.
+- Las limite a consultar. El conductor de prueba puede además marcar asistencia.
+- Les oculte la lista de usuarios reales. **El resto de datos sí lo ven** (buses, rutas, turnos, pasajeros y reportes): no cargues información de personas reales en un sitio con la demostración activada.
+
+Para apagarla, pon `DEMO_MODE=false`: las cuentas de prueba dejan de funcionar al instante. Los datos de ejemplo permanecen en la base.
+
 ## Copias de seguridad
 
 Hace falta tener instaladas las herramientas de PostgreSQL (`pg_dump`, `psql`, `initdb`), de una versión igual o superior a la de Neon. En Windows se buscan en `C:\Program Files\PostgreSQL`; en otro sitio, indicar la carpeta con `PG_BIN`.

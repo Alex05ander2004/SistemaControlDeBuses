@@ -10,13 +10,13 @@ export class UsersController {
   constructor(private readonly users: UsersService) {}
 
   @Get()
-  list(@Query() query: ListUsersQuery) {
-    return this.users.list(query);
+  list(@Query() query: ListUsersQuery, @CurrentUser() actor: AuthenticatedUser) {
+    return this.users.list(query, actor.isDemo);
   }
 
   @Get(':id')
-  get(@Param('id', ParseUUIDPipe) id: string) {
-    return this.users.get(id);
+  get(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() actor: AuthenticatedUser) {
+    return this.users.get(id, actor.isDemo);
   }
 
   @Post()

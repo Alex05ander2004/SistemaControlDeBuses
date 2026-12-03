@@ -29,6 +29,7 @@ export interface UserDto {
   email: string;
   role: Role;
   status: UserStatus;
+  isDemo: boolean;
 }
 
 /** Ficha completa para la gestión de usuarios. Nunca incluye passwordHash. */
@@ -49,6 +50,7 @@ export function toUserDto(user: User): UserDto {
     email: user.email,
     role: user.role,
     status: user.status,
+    isDemo: user.isDemo,
   };
 }
 
@@ -124,8 +126,10 @@ export class UsersService {
     });
   }
 
-  async list(query: ListUsersQuery): Promise<Paginated<UserDetailDto>> {
+  /** Una cuenta de prueba solo ve usuarios de prueba: nunca los datos de personas reales. */
+  async list(query: ListUsersQuery, onlyDemo = false): Promise<Paginated<UserDetailDto>> {
     const where: Prisma.UserWhereInput = {
+      ...(onlyDemo && { isDemo: true }),
       ...(query.role && { role: query.role }),
       ...(query.status && { status: query.status }),
       ...(query.search && {
@@ -151,9 +155,9 @@ export class UsersService {
     return { items: users.map(toUserDetail), total, page: query.page, pageSize: query.pageSize };
   }
 
-  async get(id: string): Promise<UserDetailDto> {
+  async get(id: string, onlyDemo = false): Promise<UserDetailDto> {
     const user = await this.findById(id);
-    if (!user) throw new NotFoundException('Usuario no encontrado');
+    if (!user || (onlyDemo && !user.isDemo)) throw new NotFoundException('Usuario no encontrado');
     return toUserDetail(user);
   }
 

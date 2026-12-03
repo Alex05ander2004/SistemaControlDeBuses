@@ -5,6 +5,8 @@ export interface AuthUser {
   fullName: string;
   username: string;
   role: Role;
+  /** Cuenta de la demostración pública. */
+  isDemo?: boolean;
 }
 
 export interface LoginCredentials {
