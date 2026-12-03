@@ -222,8 +222,11 @@ describe('conductor: marcar asistencia', () => {
     expect(counter('Asistieron')).toHaveTextContent('1');
     expect(counter('Faltaron')).toHaveTextContent('1');
     expect(counter('Pendientes')).toHaveTextContent('2');
-    expect(screen.getByRole('tab', { name: 'Todos (4)' })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByRole('tab', { name: 'Pendientes (2)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Todos (4)' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: 'Pendientes (2)' })).toBeInTheDocument();
     expect(screen.getByText('Ana López')).toBeInTheDocument();
     expect(screen.getByText('DNI 10000001')).toBeInTheDocument();
     // Beto y Carla ya estaban marcados: ambos muestran la hora.
@@ -243,16 +246,16 @@ describe('conductor: marcar asistencia', () => {
     renderAt('/conductor/turnos/s-1');
     await screen.findByText('Ana López');
 
-    await userEvent.click(screen.getByRole('tab', { name: 'Pendientes (2)' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Pendientes (2)' }));
     expect(screen.getByText('Ana López')).toBeInTheDocument();
     expect(screen.getByText('Dino Paz')).toBeInTheDocument();
     expect(screen.queryByText('Beto Ruiz')).not.toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('tab', { name: 'Faltaron (1)' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Faltaron (1)' }));
     expect(screen.getByText('Carla Díaz')).toBeInTheDocument();
     expect(screen.queryByText('Ana López')).not.toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('tab', { name: 'Todos (4)' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Todos (4)' }));
     await userEvent.type(screen.getByLabelText('Buscar pasajeros'), '10000002');
     expect(screen.getByText('Beto Ruiz')).toBeInTheDocument();
     expect(screen.queryByText('Ana López')).not.toBeInTheDocument();

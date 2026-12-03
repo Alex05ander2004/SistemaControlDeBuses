@@ -7,7 +7,8 @@ test('el dashboard del administrador muestra datos del servidor', async ({ page 
 
   // El seed deja al menos un turno para hoy.
   await expect(page.getByRole('group', { name: 'Turnos de hoy' })).toContainText(/[1-9]/);
-  await expect(page.getByRole('table', { name: /últimos 7 días/ })).toBeAttached();
+  await page.getByText('Ver como tabla').click();
+  await expect(page.getByRole('table', { name: /últimos 7 días/ })).toBeVisible();
   await expect(page.getByRole('link', { name: /Los Olivos/ })).toBeVisible();
 });
 

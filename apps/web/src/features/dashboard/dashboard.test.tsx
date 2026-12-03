@@ -65,7 +65,7 @@ describe('dashboard', () => {
     expect(screen.getByText('3 por marcar')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Origen a/ })).toHaveAttribute('href', '/turnos/a');
     expect(
-      within(screen.getByRole('table')).getByRole('row', { name: /26 nov 2026 5 0 0/ }),
+      within(screen.getByRole('table')).getByRole('row', { name: /26 5 0 0/ }),
     ).toBeInTheDocument();
   });
 

@@ -48,7 +48,7 @@ export function DriverShiftsPage() {
             <li key={shift.id}>
               <Link
                 to={`/conductor/turnos/${shift.id}`}
-                className="block rounded-xl border bg-card p-4 shadow-card transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/15"
+                className="block rounded-xl border bg-card p-4 shadow-card transition-colors hover:bg-muted/60"
               >
                 <div className="flex items-center justify-between gap-3">
                   <p className="flex items-center gap-2 text-sm font-medium">

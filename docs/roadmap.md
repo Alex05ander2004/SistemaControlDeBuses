@@ -6,7 +6,7 @@
 | 1    | Diseño: requisitos, modelo ER, sistema de diseño (Stitch), scaffold de `web`                              | Hecha     |
 | 2    | Backend base: scaffold NestJS, Prisma, migraciones, seed, auth + RBAC                                     | Hecha     |
 | 3    | Módulos (vertical API + UI + tests): Usuarios → Buses → Rutas → Horarios → Turnos → Asistencia → Reportes | Hecha     |
-| 4    | Calidad: revisión de código, auditoría de seguridad, E2E, accesibilidad                                   | En curso  |
+| 4    | Calidad: revisión de código, auditoría de seguridad, E2E, accesibilidad                                   | Hecha     |
 | 5    | Despliegue y documentación final                                                                          | Pendiente |
 
 ## Extras previstos (tras el MVP)
@@ -40,3 +40,6 @@ Migración aplicada, endpoints con validación y guards por rol, UI con estados 
 | Pruebas de extremo a extremo (Playwright)          | Hecho  |
 | Barra inferior en móvil para el conductor          | Hecho  |
 | Dashboard con datos reales                         | Hecho  |
+| Accesibilidad (WCAG 2.2 AA: axe y teclado)         | Hecho  |
+
+La auditoría automática y las pruebas de teclado están en `apps/e2e/tests/accessibility.spec.ts` y corren con `npm run test:e2e`. No se ha probado con un lector de pantalla real.

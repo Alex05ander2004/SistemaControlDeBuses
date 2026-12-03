@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef } from 'react';
+import { useCallback, useId, useRef } from 'react';
 import { Button } from '@/components/ui/button';
+import { useModalFocus } from '@/lib/use-modal-focus';
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -27,35 +28,10 @@ export function ConfirmDialog({
   const dialogRef = useRef<HTMLDivElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
 
-  // Al abrir, el foco entra en el diálogo; al cerrar, vuelve a donde estaba.
-  useEffect(() => {
-    if (!open) return;
-    const previous = document.activeElement as HTMLElement | null;
-    cancelRef.current?.focus();
-    return () => {
-      if (previous?.isConnected) previous.focus();
-    };
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !loading) onCancel();
-      if (event.key !== 'Tab') return;
-      // El foco no sale del diálogo mientras está abierto.
-      const buttons = Array.from(
-        dialogRef.current?.querySelectorAll<HTMLElement>('button:not(:disabled)') ?? [],
-      );
-      const index = buttons.indexOf(document.activeElement as HTMLElement);
-      const next = event.shiftKey ? index - 1 : index + 1;
-      if (index === -1 || next < 0 || next >= buttons.length) {
-        event.preventDefault();
-        buttons.at(event.shiftKey ? -1 : 0)?.focus();
-      }
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [open, loading, onCancel]);
+  const escape = useCallback(() => {
+    if (!loading) onCancel();
+  }, [loading, onCancel]);
+  useModalFocus(open, dialogRef, cancelRef, escape);
 
   if (!open) return null;
 

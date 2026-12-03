@@ -168,7 +168,7 @@ export function DriverShiftPage() {
         </div>
 
         <div
-          role="tablist"
+          role="group"
           aria-label="Filtrar por asistencia"
           className="flex gap-1 overflow-x-auto rounded-lg bg-muted p-1"
         >
@@ -176,8 +176,7 @@ export function DriverShiftPage() {
             <button
               key={value}
               type="button"
-              role="tab"
-              aria-selected={filter === value}
+              aria-pressed={filter === value}
               onClick={() => setFilter(value)}
               className={cn(
                 'tnum flex-1 whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium transition-colors',
@@ -235,7 +234,7 @@ export function DriverShiftPage() {
                   className={cn(
                     'h-14 text-base',
                     present
-                      ? 'bg-success hover:bg-success/90 active:bg-success/80'
+                      ? 'bg-success-soft-foreground hover:bg-success-soft-foreground/90 active:bg-success-soft-foreground/80'
                       : 'border-success/40 text-success-soft-foreground',
                   )}
                 >

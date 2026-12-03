@@ -127,7 +127,7 @@ export function DashboardPage() {
             ))}
           </div>
 
-          <div className="grid items-start gap-4 xl:grid-cols-2">
+          <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
             <Card className="p-5">
               <h2 className="text-lg font-semibold">Asistencia de los últimos 7 días</h2>
               <p className="mb-4 text-sm text-muted-foreground">Pasajeros asignados por día.</p>
@@ -150,7 +150,10 @@ export function DashboardPage() {
               <ul className="divide-y">
                 {data.shifts.map((shift) => (
                   <li key={shift.id}>
-                    <Link to={`/turnos/${shift.id}`} className="block px-5 py-4 hover:bg-muted/60">
+                    <Link
+                      to={`/turnos/${shift.id}`}
+                      className="block px-5 py-4 hover:bg-muted/60 focus-visible:-outline-offset-2"
+                    >
                       <div className="flex items-center justify-between gap-3">
                         <p className="tnum text-lg font-semibold">{shift.schedule.departureTime}</p>
                         <MarkStatus shift={shift} />

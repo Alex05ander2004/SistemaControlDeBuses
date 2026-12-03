@@ -1,10 +1,12 @@
 import { LogOut, Menu, X } from 'lucide-react';
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Brand } from '@/components/brand';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/features/auth/auth-context';
 import { ROLE_LABEL } from '@/features/auth/types';
+import { pageTitle } from '@/lib/page-title';
+import { useModalFocus } from '@/lib/use-modal-focus';
 import { cn } from '@/lib/utils';
 import { NAV_ITEMS } from './nav-items';
 
@@ -15,6 +17,28 @@ export function AppLayout() {
   const [openPath, setOpenPath] = useState<string | null>(null);
   // El menú móvil se cierra solo al navegar: queda abierto únicamente en la ruta donde se abrió.
   const menuOpen = openPath === location.pathname;
+  const menuRef = useRef<HTMLElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
+  const previousPath = useRef(location.pathname);
+  const closeMenu = useCallback(() => setOpenPath(null), []);
+  useModalFocus(menuOpen, menuRef, closeRef, closeMenu);
+
+  // Al navegar sin recargar, el foco pasa al contenido nuevo y cambia el título.
+  useEffect(() => {
+    document.title = pageTitle(location.pathname);
+    if (previousPath.current !== location.pathname) {
+      previousPath.current = location.pathname;
+      mainRef.current?.focus({ preventScroll: true });
+    }
+  }, [location.pathname]);
+
+  // En escritorio el menú móvil está oculto: no debe seguir reteniendo el foco.
+  useEffect(() => {
+    const desktop = window.matchMedia('(min-width: 64rem)');
+    desktop.addEventListener('change', closeMenu);
+    return () => desktop.removeEventListener('change', closeMenu);
+  }, [closeMenu]);
 
   if (!user) return null;
 
@@ -52,6 +76,17 @@ export function AppLayout() {
 
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[240px_1fr]">
+      <a
+        href="#contenido"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-card focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:shadow-modal"
+        onClick={(event) => {
+          event.preventDefault();
+          mainRef.current?.focus();
+        }}
+      >
+        Saltar al contenido
+      </a>
+
       {/* Sidebar de escritorio */}
       <aside className="hidden border-r bg-card lg:flex lg:flex-col">
         <Brand className="px-4 py-5" />
@@ -61,20 +96,26 @@ export function AppLayout() {
       {/* Menú móvil */}
       {menuOpen && (
         <div className="fixed inset-0 z-40 lg:hidden">
-          <button
-            type="button"
-            aria-label="Cerrar menú"
+          <div
+            aria-hidden
             className="absolute inset-0 bg-foreground/40 backdrop-blur-sm"
-            onClick={() => setOpenPath(null)}
+            onClick={closeMenu}
           />
-          <aside className="relative flex h-full w-64 flex-col bg-card shadow-modal">
+          <aside
+            ref={menuRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Menú"
+            className="relative flex h-full w-64 flex-col bg-card shadow-modal"
+          >
             <div className="flex items-center justify-between pr-2">
               <Brand className="px-4 py-5" />
               <Button
+                ref={closeRef}
                 variant="ghost"
                 size="icon"
                 aria-label="Cerrar menú"
-                onClick={() => setOpenPath(null)}
+                onClick={closeMenu}
               >
                 <X className="size-5" />
               </Button>
@@ -108,7 +149,12 @@ export function AppLayout() {
             </Button>
           </div>
         </header>
-        <main className={cn('flex-1 p-4 lg:p-8', bottomBar && 'pb-24 lg:pb-8')}>
+        <main
+          ref={mainRef}
+          id="contenido"
+          tabIndex={-1}
+          className={cn('flex-1 p-4 focus:outline-none lg:p-8', bottomBar && 'pb-24 lg:pb-8')}
+        >
           {/* La clave remonta la página si cambia la cuenta: sin estado ni datos de la anterior. */}
           <Outlet key={user.id} />
         </main>

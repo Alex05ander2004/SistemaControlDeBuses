@@ -1,5 +1,5 @@
 import { CheckCircle2 } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type KeyboardEvent } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { AttendanceReportTab } from './attendance-report-tab';
@@ -26,6 +26,22 @@ export function ReportsPage() {
     setNotice(null);
   }
 
+  /** Patrón de pestañas: Tab entra en la activa y las flechas cambian entre ellas. */
+  function onTabKeyDown(event: KeyboardEvent) {
+    const current = TABS.findIndex(({ id }) => id === tab);
+    const target = {
+      ArrowLeft: current - 1,
+      ArrowRight: current + 1,
+      Home: 0,
+      End: TABS.length - 1,
+    }[event.key];
+    if (target === undefined) return;
+    event.preventDefault();
+    const { id } = TABS[(target + TABS.length) % TABS.length]!;
+    selectTab(id);
+    document.getElementById(`tab-${id}`)?.focus();
+  }
+
   return (
     <div className="space-y-6">
       <div>
@@ -46,8 +62,9 @@ export function ReportsPage() {
             aria-controls={`panel-${id}`}
             tabIndex={tab === id ? 0 : -1}
             onClick={() => selectTab(id)}
+            onKeyDown={onTabKeyDown}
             className={cn(
-              'rounded-md px-4 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/15',
+              'rounded-md px-4 py-1.5 text-sm font-medium transition-colors',
               tab === id
                 ? 'bg-card text-foreground shadow-card'
                 : 'text-muted-foreground hover:text-foreground',
