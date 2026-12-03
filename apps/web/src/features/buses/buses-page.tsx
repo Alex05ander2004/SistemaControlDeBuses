@@ -131,6 +131,7 @@ export function BusesPage() {
             />
             <Input
               type="search"
+              maxLength={100}
               aria-label="Buscar buses"
               placeholder="Buscar por placa, marca o modelo"
               className="pl-10"

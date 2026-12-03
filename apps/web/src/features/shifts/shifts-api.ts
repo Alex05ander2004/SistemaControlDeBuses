@@ -1,5 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { todayLocal } from '@/features/attendance/types';
 import { apiFetch } from '@/lib/api';
+import { fetchAllPages } from '@/lib/fetch-all';
 import type { ShiftDetail, ShiftInput, ShiftRecord, ShiftsQuery } from './types';
 
 interface Page<T> {
@@ -22,6 +24,14 @@ export function useShifts(query: ShiftsQuery) {
     queryKey: ['shifts', 'list', query],
     queryFn: () => apiFetch<Page<ShiftRecord>>(`/shifts?${toQueryString(query)}`),
     placeholderData: keepPreviousData,
+  });
+}
+
+/** Turnos activos hasta una fecha, todos: para elegir sobre cuál escribir un informe. */
+export function useReportableShifts(to: string) {
+  return useQuery({
+    queryKey: ['shifts', 'options', 'reportable', to],
+    queryFn: () => fetchAllPages<ShiftRecord>(`/shifts?to=${to}&active=true`),
   });
 }
 
@@ -82,7 +92,7 @@ export function useRemovePassenger(id: string) {
   });
 }
 
-/* Opciones para los selectores del formulario y del panel de pasajeros. El API limita a 100 por página. */
+/* Opciones para los selectores del formulario y del panel de pasajeros: se traen todas las páginas. */
 
 export interface RouteOption {
   id: string;
@@ -111,17 +121,17 @@ const OPTIONS_STALE_MS = 30_000;
 export function useRouteOptions() {
   return useQuery({
     queryKey: ['shifts', 'options', 'routes'],
-    queryFn: () => apiFetch<Page<RouteOption>>('/routes?active=true&pageSize=100'),
+    queryFn: () => fetchAllPages<RouteOption>('/routes?active=true'),
     staleTime: OPTIONS_STALE_MS,
   });
 }
 
-/** Horarios desde hoy en adelante (UTC, igual que las fechas del API). */
+/** Horarios desde hoy en adelante, según la fecha del equipo. */
 export function useScheduleOptions() {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayLocal();
   return useQuery({
     queryKey: ['shifts', 'options', 'schedules', today],
-    queryFn: () => apiFetch<Page<ScheduleOption>>(`/schedules?from=${today}&pageSize=100`),
+    queryFn: () => fetchAllPages<ScheduleOption>(`/schedules?from=${today}`),
     staleTime: OPTIONS_STALE_MS,
   });
 }
@@ -129,7 +139,7 @@ export function useScheduleOptions() {
 export function useBusOptions() {
   return useQuery({
     queryKey: ['shifts', 'options', 'buses'],
-    queryFn: () => apiFetch<Page<BusOption>>('/buses?status=ACTIVE&pageSize=100'),
+    queryFn: () => fetchAllPages<BusOption>('/buses?status=ACTIVE'),
     staleTime: OPTIONS_STALE_MS,
   });
 }
@@ -137,7 +147,7 @@ export function useBusOptions() {
 export function usePeopleOptions(role: 'DRIVER' | 'WORKER') {
   return useQuery({
     queryKey: ['shifts', 'options', 'people', role],
-    queryFn: () => apiFetch<Page<PersonOption>>(`/users?role=${role}&status=ACTIVE&pageSize=100`),
+    queryFn: () => fetchAllPages<PersonOption>(`/users?role=${role}&status=ACTIVE`),
     staleTime: OPTIONS_STALE_MS,
   });
 }

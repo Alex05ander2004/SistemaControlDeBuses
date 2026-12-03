@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { RouterProvider, createMemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -106,6 +106,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  // Se desmonta antes de quitar el mock: una recarga tardía iría a la red de verdad.
+  cleanup();
   fetchMock.mockReset();
   vi.unstubAllGlobals();
 });
@@ -129,7 +131,7 @@ describe('conductor: mis turnos', () => {
 
     const url = lastUrl();
     expect(url.pathname).toBe('/my/shifts');
-    expect(url.searchParams.get('pageSize')).toBe('50');
+    expect(url.searchParams.get('pageSize')).toBe('20');
     // Sin `from`: el servidor decide qué es "hoy".
     expect(url.searchParams.has('from')).toBe(false);
   });

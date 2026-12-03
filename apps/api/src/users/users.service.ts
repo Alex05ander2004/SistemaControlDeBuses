@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import * as argon2 from 'argon2';
 import { ConfigService } from '@nestjs/config';
+import { dateOnly, todayIn } from '../common/dates';
 import { weakPasswordReason } from '../common/password-policy';
 import { AuditService } from '../common/audit.service';
 import { LOCKS, withLocks, type Tx } from '../common/locks';
@@ -73,12 +74,13 @@ export function ageOn(birthDate: Date, today = new Date()): number {
   return age;
 }
 
-function parseBirthDate(value: string): Date {
+/** `today` es la fecha de hoy en la zona de la app: la misma con la que la web calcula la edad. */
+function parseBirthDate(value: string, today: string): Date {
   const date = new Date(`${value}T00:00:00.000Z`);
   if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
     throw new BadRequestException('birthDate no es una fecha válida');
   }
-  const age = ageOn(date);
+  const age = ageOn(date, dateOnly(today));
   if (age < AGE_MIN || age > AGE_MAX) {
     throw new BadRequestException(`La edad debe estar entre ${AGE_MIN} y ${AGE_MAX} años`);
   }
@@ -97,6 +99,10 @@ export class UsersService {
     private readonly audit: AuditService,
     private readonly config: ConfigService<Env, true>,
   ) {}
+
+  private today() {
+    return todayIn(this.config.get('APP_TIMEZONE', { infer: true }));
+  }
 
   private upcoming() {
     return upcomingShifts(this.config.get('APP_TIMEZONE', { infer: true }));
@@ -152,7 +158,7 @@ export class UsersService {
   }
 
   async create(dto: CreateUserDto, actorId: string): Promise<UserDetailDto> {
-    const birthDate = parseBirthDate(dto.birthDate);
+    const birthDate = parseBirthDate(dto.birthDate, this.today());
     const username = dto.username.toLowerCase();
     const email = dto.email.toLowerCase();
     assertStrongPassword(dto.password, username);
@@ -208,7 +214,9 @@ export class UsersService {
       ...(username !== undefined && { username }),
       ...(email !== undefined && { email }),
       ...(dto.dni !== undefined && { dni: dto.dni }),
-      ...(dto.birthDate !== undefined && { birthDate: parseBirthDate(dto.birthDate) }),
+      ...(dto.birthDate !== undefined && {
+        birthDate: parseBirthDate(dto.birthDate, this.today()),
+      }),
       ...(dto.sex !== undefined && { sex: dto.sex }),
       ...(dto.phone !== undefined && { phone: dto.phone }),
       ...(dto.address !== undefined && { address: dto.address }),

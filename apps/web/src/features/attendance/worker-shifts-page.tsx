@@ -1,12 +1,17 @@
 import { ArrowRight, Bus, Clock, UserCircle } from 'lucide-react';
+import { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
+import { Pagination } from '@/components/ui/pagination';
 import { formatScheduleDate } from '@/features/schedules/types';
 import { ATTENDANCE_LABEL, ATTENDANCE_TONE } from '@/features/shifts/types';
 import { useMyShifts } from './attendance-api';
 import { formatMarkedAt, todayLocal } from './types';
 
+const PAGE_SIZE = 20;
+
 export function WorkerShiftsPage() {
-  const shifts = useMyShifts({ page: 1, pageSize: 50 });
+  const [page, setPage] = useState(1);
+  const shifts = useMyShifts({ page, pageSize: PAGE_SIZE });
   const today = todayLocal();
 
   return (
@@ -80,6 +85,17 @@ export function WorkerShiftsPage() {
           );
         })}
       </ul>
+
+      {shifts.data && shifts.data.total > PAGE_SIZE && (
+        <div className="rounded-xl border bg-card shadow-card [&>div]:border-t-0">
+          <Pagination
+            page={shifts.data.page}
+            pageSize={shifts.data.pageSize}
+            total={shifts.data.total}
+            onPageChange={setPage}
+          />
+        </div>
+      )}
     </div>
   );
 }

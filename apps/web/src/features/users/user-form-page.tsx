@@ -16,6 +16,7 @@ import { SEX_LABEL, STATUS_LABEL, type UserInput } from './types';
 import { useCreateUser, useUpdateUser, useUser } from './users-api';
 
 const PASSWORD_MIN = 10;
+const PASSWORD_MAX = 128;
 const AGE_MIN = 18;
 const AGE_MAX = 60;
 
@@ -50,7 +51,11 @@ function buildSchema(isEdit: boolean) {
             (value) => value === '' || value.length >= PASSWORD_MIN,
             `Mínimo ${PASSWORD_MIN} caracteres`,
           )
-      : z.string().min(PASSWORD_MIN, `Mínimo ${PASSWORD_MIN} caracteres`),
+          .max(PASSWORD_MAX, `Máximo ${PASSWORD_MAX} caracteres`)
+      : z
+          .string()
+          .min(PASSWORD_MIN, `Mínimo ${PASSWORD_MIN} caracteres`)
+          .max(PASSWORD_MAX, `Máximo ${PASSWORD_MAX} caracteres`),
     dni: z
       .string()
       .trim()

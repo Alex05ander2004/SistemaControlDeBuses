@@ -109,6 +109,7 @@ export function ReportsListTab({ onNotice }: ReportsListTabProps) {
             />
             <Input
               type="search"
+              maxLength={100}
               aria-label="Buscar en las observaciones"
               placeholder="Buscar en las observaciones"
               className="pl-10"

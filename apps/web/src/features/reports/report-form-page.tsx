@@ -11,7 +11,7 @@ import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { todayLocal } from '@/features/attendance/types';
 import { formatScheduleDate } from '@/features/schedules/types';
-import { useShift, useShifts } from '@/features/shifts/shifts-api';
+import { useShift, useReportableShifts } from '@/features/shifts/shifts-api';
 import type { ShiftRecord } from '@/features/shifts/types';
 import { ApiError } from '@/lib/api';
 import { useCreateReport, useReport, useUpdateReport } from './reports-api';
@@ -66,7 +66,7 @@ export function ReportFormPage() {
   const [serverError, setServerError] = useState<string | null>(null);
 
   // Solo se pueden informar turnos activos cuya fecha ya llegó (hoy o antes).
-  const shifts = useShifts({ page: 1, pageSize: 100, to: todayLocal(), active: true });
+  const shifts = useReportableShifts(todayLocal());
   const preset = useShift(isEdit ? undefined : presetShiftId || undefined);
 
   const options = useMemo(() => {

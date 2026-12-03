@@ -132,6 +132,7 @@ export function UsersPage() {
             />
             <Input
               type="search"
+              maxLength={100}
               aria-label="Buscar usuarios"
               placeholder="Buscar por nombre, usuario, correo o DNI"
               className="pl-10"

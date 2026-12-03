@@ -22,6 +22,7 @@ import { SchedulesPage } from '@/features/schedules/schedules-page';
 import { UserFormPage } from '@/features/users/user-form-page';
 import { UsersPage } from '@/features/users/users-page';
 
+// Los formularios llevan `key`: sin ella React reutiliza el de edición al abrir uno nuevo.
 export const routes: RouteObject[] = [
   {
     element: <RedirectIfAuthenticated />,
@@ -38,25 +39,25 @@ export const routes: RouteObject[] = [
             children: [
               { index: true, element: <DashboardPage /> },
               { path: 'usuarios', element: <UsersPage /> },
-              { path: 'usuarios/nuevo', element: <UserFormPage /> },
-              { path: 'usuarios/:id/editar', element: <UserFormPage /> },
+              { path: 'usuarios/nuevo', element: <UserFormPage key="new" /> },
+              { path: 'usuarios/:id/editar', element: <UserFormPage key="edit" /> },
               { path: 'buses', element: <BusesPage /> },
-              { path: 'buses/nuevo', element: <BusFormPage /> },
-              { path: 'buses/:id/editar', element: <BusFormPage /> },
+              { path: 'buses/nuevo', element: <BusFormPage key="new" /> },
+              { path: 'buses/:id/editar', element: <BusFormPage key="edit" /> },
               { path: 'rutas', element: <RoutesPage /> },
-              { path: 'rutas/nuevo', element: <RouteFormPage /> },
-              { path: 'rutas/:id/editar', element: <RouteFormPage /> },
+              { path: 'rutas/nuevo', element: <RouteFormPage key="new" /> },
+              { path: 'rutas/:id/editar', element: <RouteFormPage key="edit" /> },
               { path: 'horarios', element: <SchedulesPage /> },
-              { path: 'horarios/nuevo', element: <ScheduleFormPage /> },
-              { path: 'horarios/:id/editar', element: <ScheduleFormPage /> },
+              { path: 'horarios/nuevo', element: <ScheduleFormPage key="new" /> },
+              { path: 'horarios/:id/editar', element: <ScheduleFormPage key="edit" /> },
               { path: 'turnos', element: <ShiftsPage /> },
-              { path: 'turnos/nuevo', element: <ShiftFormPage /> },
+              { path: 'turnos/nuevo', element: <ShiftFormPage key="new" /> },
               { path: 'turnos/:id', element: <ShiftDetailPage /> },
-              { path: 'turnos/:id/editar', element: <ShiftFormPage /> },
+              { path: 'turnos/:id/editar', element: <ShiftFormPage key="edit" /> },
               { path: 'asistencia', element: <AttendanceOverviewPage /> },
               { path: 'reportes', element: <ReportsPage /> },
-              { path: 'reportes/nuevo', element: <ReportFormPage /> },
-              { path: 'reportes/:id/editar', element: <ReportFormPage /> },
+              { path: 'reportes/nuevo', element: <ReportFormPage key="new" /> },
+              { path: 'reportes/:id/editar', element: <ReportFormPage key="edit" /> },
             ],
           },
           {

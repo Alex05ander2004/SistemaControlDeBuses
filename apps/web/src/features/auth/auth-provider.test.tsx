@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiFetch, AUTH_EXPIRED_EVENT } from '@/lib/api';
@@ -51,6 +51,8 @@ describe('aislamiento de datos entre cuentas', () => {
 
   beforeEach(() => vi.stubGlobal('fetch', fetchMock));
   afterEach(() => {
+    // Se desmonta antes de quitar el mock: una recarga tardía iría a la red de verdad.
+    cleanup();
     vi.resetAllMocks();
     vi.unstubAllGlobals();
   });

@@ -93,6 +93,7 @@ export function LoginPage() {
                   className="bg-muted pl-10"
                   aria-invalid={errors.username ? true : undefined}
                   aria-describedby={errors.username ? 'username-error' : undefined}
+                  maxLength={120}
                   {...register('username')}
                 />
               </div>
@@ -112,6 +113,7 @@ export function LoginPage() {
                   id="password"
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="current-password"
+                  maxLength={200}
                   placeholder="••••••••"
                   className="bg-muted px-10"
                   aria-invalid={errors.password ? true : undefined}

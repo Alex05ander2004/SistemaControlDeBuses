@@ -121,8 +121,7 @@ npm test --workspace @airova/api
 - La auditoría se escribe después de la transacción: si fallara, el cambio quedaría hecho sin registro.
 - El límite de intentos por cuenta vive en memoria (una sola instancia).
 - Los índices únicos sin distinguir mayúsculas (rutas, placas, DNI) viven solo en SQL (Prisma no representa índices sobre expresiones): no borrarlos al generar migraciones nuevas.
-- Las listas "Mis turnos" del conductor y del colaborador piden hasta 50 turnos (sin paginación en pantalla todavía).
-- Los selectores del formulario de turnos cargan hasta 100 opciones por lista (límite de paginación de la API); con más datos habrá que usar un selector con búsqueda.
+- Los selectores de la web recorren todas las páginas (tope de 5000); con muchos datos habrá que usar un selector con búsqueda en el servidor.
 - Los tests usan una base embebida de una sola conexión (PGlite), que además cierra la conexión tras una sentencia rechazada: la concurrencia real se comprobó aparte contra PostgreSQL y no forma parte de CI.
 - No hay asignación de asiento concreto por pasajero (solo conteo contra la capacidad).
 - La exportación es solo CSV; no hay PDF ni Excel nativo.

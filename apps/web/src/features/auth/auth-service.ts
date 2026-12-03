@@ -30,13 +30,14 @@ export async function login(credentials: LoginCredentials): Promise<AuthUser> {
 }
 
 let pendingRestore: Promise<AuthUser | null> | null = null;
+let loggingOut = false;
 
 /**
  * Recupera la sesión usando la cookie de refresh. Devuelve null si no hay sesión.
  * Las llamadas simultáneas comparten una sola petición: el refresh token rota en cada uso.
  */
 export function restoreSession(): Promise<AuthUser | null> {
-  if (useMock) return Promise.resolve(null);
+  if (useMock || loggingOut) return Promise.resolve(null);
   pendingRestore ??= apiFetch<SessionResponse>('/auth/refresh', { method: 'POST' })
     .then((session) => {
       setAccessToken(session.accessToken);
@@ -50,7 +51,17 @@ export function restoreSession(): Promise<AuthUser | null> {
 }
 
 export async function logout(): Promise<void> {
-  setAccessToken(null);
-  if (useMock) return;
-  await apiFetch<void>('/auth/logout', { method: 'POST' }).catch(() => undefined);
+  if (useMock) {
+    setAccessToken(null);
+    return;
+  }
+  // Una renovación en curso dejaría una sesión nueva viva: se espera y se impiden otras.
+  loggingOut = true;
+  try {
+    await pendingRestore;
+    setAccessToken(null);
+    await apiFetch<void>('/auth/logout', { method: 'POST' }).catch(() => undefined);
+  } finally {
+    loggingOut = false;
+  }
 }

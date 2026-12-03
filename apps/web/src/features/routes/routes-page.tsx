@@ -129,6 +129,7 @@ export function RoutesPage() {
             />
             <Input
               type="search"
+              maxLength={100}
               aria-label="Buscar rutas"
               placeholder="Buscar por origen o destino"
               className="pl-10"

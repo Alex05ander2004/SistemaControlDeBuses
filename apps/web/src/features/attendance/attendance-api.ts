@@ -64,7 +64,29 @@ export function useMarkAttendance(shiftId: string) {
     ['shifts', 'detail', shiftId],
   ] as const;
 
+  function patchPassenger(
+    key: (typeof detailKeys)[number],
+    workerId: string,
+    change: Pick<ShiftDetail['passengers'][number], 'attendance' | 'markedAt'>,
+  ) {
+    queryClient.setQueryData<DetailCache>(key, (old) =>
+      old
+        ? {
+            ...old,
+            passengers: old.passengers.map((passenger) =>
+              passenger.workerId === workerId ? { ...passenger, ...change } : passenger,
+            ),
+          }
+        : old,
+    );
+  }
+
+  const mutationKey = ['attendance', 'mark', shiftId];
+
   return useMutation({
+    mutationKey,
+    // Las marcas de un mismo turno se envían de una en una y en orden.
+    scope: { id: mutationKey.join('/') },
     mutationFn: ({ workerId, attendance }: { workerId: string; attendance: Attendance }) =>
       apiFetch<MarkedPassenger>(`/shifts/${shiftId}/passengers/${workerId}/attendance`, {
         method: 'PATCH',
@@ -72,31 +94,28 @@ export function useMarkAttendance(shiftId: string) {
       }),
     onMutate: async ({ workerId, attendance }) => {
       await Promise.all(detailKeys.map((queryKey) => queryClient.cancelQueries({ queryKey })));
-      const previous = detailKeys.map(
-        (key) => [key, queryClient.getQueryData<DetailCache>(key)] as const,
-      );
       const markedAt = attendance === 'PENDING' ? null : new Date().toISOString();
-
-      for (const key of detailKeys) {
-        queryClient.setQueryData<DetailCache>(key, (old) =>
-          old
-            ? {
-                ...old,
-                passengers: old.passengers.map((passenger) =>
-                  passenger.workerId === workerId
-                    ? { ...passenger, attendance, markedAt }
-                    : passenger,
-                ),
-              }
-            : old,
-        );
-      }
+      const previous = detailKeys.map((key) => {
+        const passenger = queryClient
+          .getQueryData<DetailCache>(key)
+          ?.passengers.find((p) => p.workerId === workerId);
+        patchPassenger(key, workerId, { attendance, markedAt });
+        return [key, passenger] as const;
+      });
       return { previous };
     },
-    onError: (_error, _variables, context) => {
-      for (const [key, data] of context?.previous ?? []) queryClient.setQueryData(key, data);
+    // Solo se revierte el pasajero que falló: los demás pueden tener cambios en camino.
+    onError: (_error, { workerId }, context) => {
+      for (const [key, passenger] of context?.previous ?? []) {
+        if (passenger) {
+          const { attendance, markedAt } = passenger;
+          patchPassenger(key, workerId, { attendance, markedAt });
+        }
+      }
     },
     onSettled: () => {
+      // Se recarga al terminar la última: antes, el servidor aún no tiene las marcas pendientes.
+      if (queryClient.isMutating({ mutationKey }) > 1) return;
       void queryClient.invalidateQueries({ queryKey: ['attendance'] });
       void queryClient.invalidateQueries({ queryKey: ['shifts'] });
     },

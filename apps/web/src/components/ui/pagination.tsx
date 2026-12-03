@@ -1,4 +1,5 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 
 interface PaginationProps {
@@ -12,6 +13,13 @@ export function Pagination({ page, pageSize, total, onPageChange }: PaginationPr
   const pages = Math.max(1, Math.ceil(total / pageSize));
   const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
   const to = Math.min(page * pageSize, total);
+
+  // Si la página dejó de existir (p. ej. se borró su único elemento), se vuelve a la última.
+  useEffect(() => {
+    if (page > pages) onPageChange(pages);
+    // `onPageChange` suele ser una función nueva en cada render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, pages]);
 
   return (
     <div className="flex items-center justify-between gap-4 border-t px-4 py-3 text-sm">
