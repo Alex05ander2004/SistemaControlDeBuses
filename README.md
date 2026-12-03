@@ -2,7 +2,7 @@
 
 Plataforma web para administrar buses, rutas, horarios y turnos, y registrar la asistencia de los trabajadores transportados. Reescritura completa de un proyecto académico, con arquitectura por capas, base de datos versionada y control de acceso por roles.
 
-> Estado: los módulos de negocio y la fase de calidad (seguridad, pruebas de extremo a extremo y accesibilidad) están completos (Fases 0 a 4). El despliegue está preparado pero todavía no publicado: ver [Roadmap](docs/roadmap.md) y [Despliegue](docs/despliegue.md).
+> Estado: Fases 0 a 4 completas (módulos, seguridad, pruebas de extremo a extremo y accesibilidad). Publicado en <https://airova-buses-web.onrender.com> con el plan gratuito: la primera visita puede tardar cerca de un minuto. Ver [Roadmap](docs/roadmap.md) y [Despliegue](docs/despliegue.md).
 
 ## Funciones
 

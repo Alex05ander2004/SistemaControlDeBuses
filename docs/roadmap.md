@@ -43,3 +43,12 @@ Migración aplicada, endpoints con validación y guards por rol, UI con estados 
 | Accesibilidad (WCAG 2.2 AA: axe y teclado)         | Hecho  |
 
 La auditoría automática y las pruebas de teclado están en `apps/e2e/tests/accessibility.spec.ts` y corren con `npm run test:e2e`. No se ha probado con un lector de pantalla real.
+
+## Avance de la Fase 5
+
+| Tarea                                                   | Estado    |
+| ------------------------------------------------------- | --------- |
+| Publicación en Render y Neon (comprobada el 2026-12-02) | Hecho     |
+| Ajuste de `TRUST_PROXY_HOPS` (paso 6 de la guía)        | Pendiente |
+| Copias de seguridad de la base                          | Pendiente |
+| Documentación final                                     | Pendiente |
