@@ -63,6 +63,14 @@ npm test
 
 Los tests de la API usan PostgreSQL embebido (PGlite) con las migraciones reales: no necesitan Docker ni una base de datos externa.
 
+Pruebas de extremo a extremo (Playwright):
+
+```sh
+npm run test:e2e
+```
+
+Construyen la API y la web, las levantan en los puertos 3101 y 5174 sobre una base embebida que se descarta al terminar, y las recorren con el Edge instalado (en CI, Chrome). No tocan la base de desarrollo ni necesitan Docker. Con otro navegador: `E2E_BROWSER_CHANNEL=chrome`.
+
 ## Documentación
 
 - [API: endpoints y reglas de negocio](apps/api/README.md)

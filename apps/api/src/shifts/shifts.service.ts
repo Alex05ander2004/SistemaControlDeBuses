@@ -352,12 +352,11 @@ export class ShiftsService {
     tx: Tx,
     ids: { routeId: string; scheduleId: string; busId: string; driverId: string },
   ): Promise<Refs> {
-    const [route, schedule, bus, driver] = await Promise.all([
-      tx.route.findUnique({ where: { id: ids.routeId } }),
-      tx.schedule.findUnique({ where: { id: ids.scheduleId } }),
-      tx.bus.findUnique({ where: { id: ids.busId } }),
-      tx.user.findUnique({ where: { id: ids.driverId } }),
-    ]);
+    // Una tras otra: dentro de una transacción todas usan la misma conexión.
+    const route = await tx.route.findUnique({ where: { id: ids.routeId } });
+    const schedule = await tx.schedule.findUnique({ where: { id: ids.scheduleId } });
+    const bus = await tx.bus.findUnique({ where: { id: ids.busId } });
+    const driver = await tx.user.findUnique({ where: { id: ids.driverId } });
     if (!route) throw new BadRequestException('La ruta indicada no existe');
     if (!schedule) throw new BadRequestException('El horario indicado no existe');
     if (!bus) throw new BadRequestException('El bus indicado no existe');

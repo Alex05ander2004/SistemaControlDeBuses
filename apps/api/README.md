@@ -118,6 +118,7 @@ npm test --workspace @airova/api
 
 ## Deuda conocida
 
+- Dentro de transacciones, Prisma carga las relaciones (`include`) en paralelo sobre una sola conexión y `pg` avisa de que dejará de permitirlo en su versión 9: actualizar `pg` solo cuando Prisma lo resuelva.
 - La auditoría se escribe después de la transacción: si fallara, el cambio quedaría hecho sin registro.
 - El límite de intentos por cuenta vive en memoria (una sola instancia).
 - Los índices únicos sin distinguir mayúsculas (rutas, placas, DNI) viven solo en SQL (Prisma no representa índices sobre expresiones): no borrarlos al generar migraciones nuevas.
