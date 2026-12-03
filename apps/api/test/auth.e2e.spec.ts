@@ -87,6 +87,13 @@ describe('Auth y RBAC (e2e)', () => {
     await request(app.getHttpServer()).get('/health').expect(200, { status: 'ok' });
   });
 
+  it('GET /health/live responde sin autenticación y nada se guarda en caché', async () => {
+    const res = await request(app.getHttpServer())
+      .get('/health/live')
+      .expect(200, { status: 'ok' });
+    expect(res.headers['cache-control']).toBe('no-store');
+  });
+
   describe('POST /auth/login', () => {
     it('devuelve access token, usuario sin hash y cookie httpOnly de refresh', async () => {
       const user = await createUser('ADMIN');

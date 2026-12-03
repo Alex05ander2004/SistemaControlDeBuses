@@ -1,8 +1,71 @@
 # Despliegue
 
-Todavía no hay un proveedor elegido. Esta guía recoge lo que la aplicación necesita en cualquiera.
+El despliegue elegido es gratuito: **web y API en Render, base de datos en Neon**, descrito en [`render.yaml`](../render.yaml). Las secciones del final recogen lo que la aplicación necesita en cualquier otro proveedor.
 
-## Forma recomendada: web y API bajo el mismo sitio
+## Qué esperar del plan gratuito
+
+- La API se duerme tras 15 minutos sin visitas y la primera petición tarda cerca de un minuto.
+- La base de Neon se suspende a los 5 minutos sin uso; ofrece 1 GB y 100 horas de cómputo al mes. Si se agotan, queda suspendida hasta el mes siguiente.
+- Neon gratuito permite volver atrás solo unas horas: no sustituye a una copia de seguridad.
+
+Cifras consultadas el 2026-12-02; confirmarlas en [Render](https://render.com/docs/free) y [Neon](https://neon.com/docs/introduction/plans).
+
+## Paso a paso
+
+### 1. Subir el código
+
+Hacer `git push` a `main` y esperar a que el CI de GitHub termine en verde: Render solo publica si pasa.
+
+### 2. Base de datos (Neon)
+
+1. Crear una cuenta y un proyecto con PostgreSQL 16 en **AWS US East (N. Virginia)**.
+2. En _Connect_, desactivar _Connection pooling_ y copiar la cadena (el servidor **no** debe terminar en `-pooler`). Es un secreto: no pegarla en el repositorio ni en un chat.
+
+### 3. API y web (Render)
+
+1. Crear una cuenta y elegir _New → Blueprint_ con este repositorio.
+2. Cuando pida `DATABASE_URL`, pegar la cadena de Neon. `JWT_ACCESS_SECRET` se genera solo.
+3. Aplicar y esperar. El build de la API crea las tablas.
+4. Confirmar que las direcciones son `https://airova-buses-web.onrender.com` y `https://airova-buses-api.onrender.com`. Si Render les añadió un sufijo porque el nombre ya existía, cambiarlas en `render.yaml` (`WEB_ORIGIN`, `VITE_API_URL` y el `destination` del reenvío), volver a subir y comprobar en el panel que las variables quedaron actualizadas.
+
+### 4. Crear el administrador (una sola vez)
+
+Desde el equipo de desarrollo, en PowerShell y en la raíz del repositorio. La contraseña debe ser nueva, de 12 caracteres o más; el nombre de usuario sale de `SEED_ADMIN_USERNAME` del `.env` local (o `admin`). Lo que se escribe queda visible en la pantalla.
+
+```powershell
+$env:DATABASE_URL = Read-Host 'Cadena de conexion de Neon'
+$env:SEED_ADMIN_PASSWORD = Read-Host 'Contrasena nueva del administrador'
+$env:SEED_SAMPLE_DATA = 'false'
+npm run db:seed --workspace @airova/api
+Remove-Item Env:DATABASE_URL, Env:SEED_ADMIN_PASSWORD, Env:SEED_SAMPLE_DATA
+```
+
+Las variables definidas así tienen prioridad sobre el `.env` local. Ejecutar la última línea aunque el comando falle: si no, esa terminal sigue apuntando a producción.
+
+### 5. Comprobar
+
+```powershell
+node scripts/verify-deploy.mjs https://airova-buses-web.onrender.com
+```
+
+Después, a mano: iniciar sesión, **recargar la página** y confirmar que la sesión sigue abierta. Si se cierra, el reenvío de Render no está pasando la cookie; la alternativa es un dominio propio con `app.` y `api.` (ver abajo).
+
+### 6. Ajustar la IP del cliente (opcional)
+
+La API limita las peticiones por IP (100 por minuto; el inicio de sesión, 5). Con `TRUST_PROXY_HOPS=1` es posible que todos los usuarios aparezcan con la IP de un proxy de Render y compartan ese límite. Para comprobarlo:
+
+1. En el panel de la API, añadir `TRUST_PROXY_DEBUG=true`.
+2. Intentar iniciar sesión y buscar en el registro la línea `[Proxy] ip=… x-forwarded-for=…`.
+3. Si `ip` no es la IP pública propia, contar en `x-forwarded-for` desde la derecha hasta encontrarla: esa posición es el valor de `TRUST_PROXY_HOPS` (máximo 5).
+4. **Quitar `TRUST_PROXY_DEBUG`**, porque escribe direcciones IP en el registro.
+
+La API también es accesible directamente en su propia dirección, con menos proxys delante: al subir el valor, quien la llame así podría falsear su IP y saltarse este límite. El bloqueo por cuenta tras varios intentos fallidos sigue funcionando. Ante la duda, dejar `1`.
+
+## Copias de seguridad
+
+Antes de guardar datos reales, programar copias con `pg_dump` desde la cadena de Neon y probar que se pueden restaurar.
+
+## Otros proveedores: web y API bajo el mismo sitio
 
 La sesión se renueva con una cookie `SameSite=Lax`: el navegador solo la envía si la web y la API están en el mismo sitio.
 

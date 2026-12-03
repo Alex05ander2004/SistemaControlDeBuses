@@ -6,6 +6,14 @@ import { PrismaService } from '../prisma/prisma.service';
 export class HealthController {
   constructor(private readonly prisma: PrismaService) {}
 
+  /** El proceso responde. No consulta la base: lo usa el hosting con frecuencia. */
+  @Public()
+  @Get('live')
+  live() {
+    return { status: 'ok' };
+  }
+
+  /** La API puede atender peticiones: además comprueba la base. */
   @Public()
   @Get()
   async check() {

@@ -2,7 +2,7 @@
 
 Plataforma web para administrar buses, rutas, horarios y turnos, y registrar la asistencia de los trabajadores transportados. Reescritura completa de un proyecto académico, con arquitectura por capas, base de datos versionada y control de acceso por roles.
 
-> Estado: los módulos de negocio están completos (Fases 0 a 3). En la **Fase 4** (calidad) ya se hizo la revisión de seguridad y código. Todavía no se ha desplegado: ver [Roadmap](docs/roadmap.md) y [Despliegue](docs/despliegue.md).
+> Estado: los módulos de negocio y la fase de calidad (seguridad, pruebas de extremo a extremo y accesibilidad) están completos (Fases 0 a 4). El despliegue está preparado pero todavía no publicado: ver [Roadmap](docs/roadmap.md) y [Despliegue](docs/despliegue.md).
 
 ## Funciones
 

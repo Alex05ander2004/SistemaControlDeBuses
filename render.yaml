@@ -1,0 +1,61 @@
+# Despliegue gratuito: API y web en Render, base de datos en Neon. Guía: docs/despliegue.md.
+# Los nombres de servicio forman las direcciones *.onrender.com: si Render les añade un sufijo
+# porque ya existen, hay que cambiar aquí todas las direcciones que los usan.
+services:
+  - type: web
+    name: airova-buses-api
+    runtime: node
+    plan: free
+    region: virginia # La misma zona que la base (AWS us-east-1).
+    # --include=dev: con NODE_ENV=production npm omitiría las herramientas de compilación.
+    # Las migraciones van en el build porque el plan gratuito no tiene paso previo al despliegue.
+    buildCommand: npm ci --include=dev && npm run build --workspace @airova/api && npm run db:deploy --workspace @airova/api
+    startCommand: npm run start --workspace @airova/api
+    healthCheckPath: /health/live # Sin consulta a la base, para no gastar las horas de Neon.
+    autoDeployTrigger: checksPass # Solo publica si el CI de GitHub pasa.
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: API_PORT
+        value: '10000'
+      - key: DATABASE_URL
+        sync: false # Se escribe en el panel de Render, nunca en el repositorio.
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: WEB_ORIGIN
+        value: https://airova-buses-web.onrender.com
+      - key: AUTH_COOKIE_PATH
+        value: /api/auth # La web publica la API bajo /api.
+      - key: TRUST_PROXY_HOPS
+        value: '1'
+      - key: APP_TIMEZONE
+        value: America/Lima
+
+  - type: web
+    name: airova-buses-web
+    runtime: static
+    buildCommand: npm ci --include=dev && npm run build --workspace @airova/web
+    staticPublishPath: apps/web/dist
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: VITE_API_URL
+        value: https://airova-buses-web.onrender.com/api
+    routes:
+      # El orden importa: primero la API; el resto de rutas las resuelve la aplicación web.
+      # Así el navegador ve un solo sitio y envía la cookie de sesión (SameSite=Lax).
+      - type: rewrite
+        source: /api/*
+        destination: https://airova-buses-api.onrender.com/*
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /*
+        name: Content-Security-Policy
+        value: "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin

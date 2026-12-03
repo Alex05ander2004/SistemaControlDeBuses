@@ -47,6 +47,8 @@ API REST de AIROVA: NestJS 11 + Prisma 7 + PostgreSQL 16.
 | GET    | `/reports/attendance`                         | ADMIN          | Reporte de asistencia por rango: resumen + filas paginadas. Filtros: `from`, `to`, `shiftId`, `attendance`, `page`, `pageSize`                                      |
 | GET    | `/reports/attendance.csv`                     | ADMIN          | Exporta ese reporte como CSV (mismos filtros, sin paginar)                                                                                                          |
 
+`GET /health/live` (el proceso responde) y `GET /health` (además, la base) son públicos. Ninguna respuesta se guarda en caché (`Cache-Control: no-store`).
+
 Todo lo no marcado `@Public()` exige `Authorization: Bearer <accessToken>`. `@Roles()` restringe por rol. Ver ADR 0003.
 
 ## Comandos
